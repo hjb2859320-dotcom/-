@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { LEEDO_LOGO_BASE64, LEEDO_LOGO_FALLBACK } from '../../constants/logo';
 
 interface LeedoLogoProps {
   className?: string;
@@ -13,11 +14,20 @@ export const LeedoLogo: React.FC<LeedoLogoProps> = ({
   showText = true,
   lightText = true,
 }) => {
+  const [imgSrc, setImgSrc] = useState<string>(LEEDO_LOGO_BASE64);
+
   const dimensions = {
-    sm: 'h-7 w-7',
+    sm: 'h-8 w-8',
     md: 'h-9 w-9',
     lg: 'h-14 w-14',
     xl: 'h-20 w-20',
+  }[size];
+
+  const rounded = {
+    sm: 'rounded-lg',
+    md: 'rounded-xl',
+    lg: 'rounded-2xl',
+    xl: 'rounded-3xl',
   }[size];
 
   const textSizes = {
@@ -31,12 +41,19 @@ export const LeedoLogo: React.FC<LeedoLogoProps> = ({
     <div className={`flex items-center gap-2.5 ${className}`}>
       {/* Golden Architectural LD Emblem */}
       <div
-        className={`relative ${dimensions} shrink-0 rounded-xl bg-slate-950 p-1 shadow-lg ring-1 ring-amber-400/30 flex items-center justify-center overflow-hidden`}
+        className={`relative ${dimensions} ${rounded} shrink-0 bg-[#161f2c] shadow-md ring-1 ring-amber-400/35 flex items-center justify-center overflow-hidden aspect-square`}
       >
         <img
-          src="/leedo_logo.svg"
-          alt="LEEDO Logo"
-          className="h-full w-full object-contain filter drop-shadow-[0_2px_4px_rgba(217,169,72,0.4)]"
+          src={imgSrc}
+          alt="LEEDO"
+          loading="eager"
+          decoding="async"
+          onError={() => {
+            if (imgSrc !== LEEDO_LOGO_FALLBACK) {
+              setImgSrc(LEEDO_LOGO_FALLBACK);
+            }
+          }}
+          className="h-full w-full object-cover select-none pointer-events-none"
         />
       </div>
 

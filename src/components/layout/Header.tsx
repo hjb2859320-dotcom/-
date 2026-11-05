@@ -17,6 +17,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { LeedoLogo } from '../common/LeedoLogo';
 import {
   getRecentNotifications,
   getReadNotificationIds,
@@ -247,13 +248,7 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Brand Emblem & Text */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="relative h-7 w-7 sm:h-8 sm:w-8 shrink-0 rounded-lg bg-slate-950 p-1 shadow-sm ring-1 ring-amber-400/30 flex items-center justify-center overflow-hidden">
-            <img
-              src="/leedo_logo.svg"
-              alt="LEEDO"
-              className="h-full w-full object-contain filter drop-shadow-[0_1px_2px_rgba(217,169,72,0.4)]"
-            />
-          </div>
+          <LeedoLogo size="sm" showText={false} />
           <div className="flex items-baseline gap-1 select-none">
             <span className="font-black text-sm sm:text-base text-slate-900 tracking-tight">이도</span>
             <span className="font-black text-xs sm:text-xs text-amber-500 tracking-wider">LEEDO</span>
