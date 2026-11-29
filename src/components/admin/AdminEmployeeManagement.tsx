@@ -37,10 +37,10 @@ import {
 } from '../../services/db';
 import type { UserProfile, ProjectSite, CompanyTeam, AllowedPosition } from '../../types';
 
-const POSITIONS: AllowedPosition[] = ['대표', '이사', '본부장', '팀장', '실장', '과장', '대리', '주임'];
+const POSITIONS: AllowedPosition[] = ['대표', '이사', '본부장', '팀장', '실장', '과장', '대리', '주임', '관리자'];
 
 export const AdminEmployeeManagement: React.FC = () => {
-  const { profile } = useAuth();
+  const { profile, refreshProfile } = useAuth();
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [projectSites, setProjectSites] = useState<ProjectSite[]>([]);
   const [companyTeams, setCompanyTeams] = useState<CompanyTeam[]>([]);
@@ -55,6 +55,8 @@ export const AdminEmployeeManagement: React.FC = () => {
   const [editTeam, setEditTeam] = useState('');
   const [editSite, setEditSite] = useState('');
   const [editPosition, setEditPosition] = useState<AllowedPosition>('과장');
+  const [editPhoneNumber, setEditPhoneNumber] = useState('');
+  const [editEmail, setEditEmail] = useState('');
 
   // Credential edit modal
   const [userToEditCreds, setUserToEditCreds] = useState<UserProfile | null>(null);
@@ -213,15 +215,31 @@ export const AdminEmployeeManagement: React.FC = () => {
     e.preventDefault();
     if (!userToEdit) return;
 
+    const trimmedPhone = editPhoneNumber.trim();
+    const trimmedEmail = editEmail.trim();
+    if (!trimmedPhone) {
+      showToast('휴대전화 번호를 입력해 주세요.');
+      return;
+    }
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      showToast('올바른 이메일 형식을 입력해 주세요.');
+      return;
+    }
+
     try {
-      const isExec = ['대표', '이사', '본부장'].includes(editPosition);
+      const isExec = ['대표', '이사', '본부장', '관리자'].includes(editPosition);
       await updateUserProfile(userToEdit.uid, {
         team: editTeam,
         department: editTeam,
         assignedSite: editSite,
         position: editPosition,
+        phoneNumber: trimmedPhone,
+        email: trimmedEmail || userToEdit.email,
         role: isExec ? 'admin' : userToEdit.role,
       });
+      if (userToEdit.uid === profile?.uid) {
+        await refreshProfile();
+      }
       setUserToEdit(null);
       await loadData();
       showToast('직원 정보가 수정되었습니다.');
@@ -699,9 +717,11 @@ export const AdminEmployeeManagement: React.FC = () => {
                                   setEditTeam(u.team || u.department || '영업1팀');
                                   setEditSite(u.assignedSite);
                                   setEditPosition((u.position as AllowedPosition) || '과장');
+                                  setEditPhoneNumber(u.phoneNumber || '');
+                                  setEditEmail(u.email || '');
                                 }}
                                 className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
-                                title="소속 팀 및 직급 변경"
+                                title="직원 정보 및 연락처 변경"
                               >
                                 <Edit2 className="h-3.5 w-3.5" />
                               </button>
@@ -891,6 +911,8 @@ export const AdminEmployeeManagement: React.FC = () => {
                             setEditTeam(u.team || u.department || '영업1팀');
                             setEditSite(u.assignedSite);
                             setEditPosition((u.position as AllowedPosition) || '과장');
+                            setEditPhoneNumber(u.phoneNumber || '');
+                            setEditEmail(u.email || '');
                           }}
                           className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer min-h-[38px] flex items-center gap-1"
                         >
@@ -1081,12 +1103,12 @@ export const AdminEmployeeManagement: React.FC = () => {
         </div>
       )}
 
-      {/* Edit Team / Position Modal */}
+      {/* Edit Team / Position / Contact Modal */}
       {userToEdit && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md rounded-2xl bg-white shadow-2xl overflow-hidden border border-slate-200">
             <div className="flex items-center justify-between border-b border-slate-100 bg-slate-900 px-6 py-4 text-white">
-              <h3 className="font-bold text-sm">직원 소속 팀 및 직급 변경</h3>
+              <h3 className="font-bold text-sm">직원 정보 및 연락처 변경</h3>
               <button onClick={() => setUserToEdit(null)} className="text-slate-400 hover:text-white cursor-pointer">
                 <X className="h-5 w-5" />
               </button>
@@ -1096,6 +1118,29 @@ export const AdminEmployeeManagement: React.FC = () => {
               <div className="rounded-xl bg-slate-50 p-3 text-xs border border-slate-100">
                 <div className="font-bold text-slate-900">{userToEdit.name}</div>
                 <div className="text-slate-500 mt-0.5">{userToEdit.email}</div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">휴대전화 번호</label>
+                <input
+                  type="tel"
+                  required
+                  value={editPhoneNumber}
+                  onChange={(e) => setEditPhoneNumber(e.target.value)}
+                  placeholder="예: 010-1234-5678"
+                  className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 outline-none focus:border-blue-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">이메일 주소</label>
+                <input
+                  type="email"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  placeholder="예: name@leedo.co.kr"
+                  className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 outline-none focus:border-blue-500"
+                />
               </div>
 
               <div>
@@ -1120,9 +1165,9 @@ export const AdminEmployeeManagement: React.FC = () => {
                   onChange={(e) => setEditPosition(e.target.value as AllowedPosition)}
                   className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 outline-none font-bold"
                 >
-                  {POSITIONS.map((pos) => (
+                  {POSITIONS.filter((pos) => pos !== '관리자' || userToEdit.position === '관리자').map((pos) => (
                     <option key={pos} value={pos}>
-                      {pos} {['대표', '이사', '본부장'].includes(pos) ? '(임원 권한)' : ''}
+                      {pos} {['대표', '이사', '본부장', '관리자'].includes(pos) ? '(임원/관리자 권한)' : ''}
                     </option>
                   ))}
                 </select>

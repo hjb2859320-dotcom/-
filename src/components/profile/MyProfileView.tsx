@@ -1,16 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
-  User,
-  Shield,
-  Building2,
-  Phone,
-  Mail,
-  Calendar,
   CheckCircle2,
-  Lock,
   Edit2,
-  Sparkles,
-  Crown,
+  AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { updateUserProfile } from '../../services/db';
@@ -19,25 +11,81 @@ import { LeedoLogo } from '../common/LeedoLogo';
 export const MyProfileView: React.FC = () => {
   const { profile, refreshProfile } = useAuth();
   const [phoneNumber, setPhoneNumber] = useState(profile?.phoneNumber || '');
+  const [email, setEmail] = useState(profile?.email || '');
   const [isEditingPhone, setIsEditingPhone] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [savedSuccess, setSavedSuccess] = useState(false);
+  const [isEditingEmail, setIsEditingEmail] = useState(false);
+  const [savingPhone, setSavingPhone] = useState(false);
+  const [savingEmail, setSavingEmail] = useState(false);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const isExecutive = ['대표', '이사', '본부장'].includes(profile?.position || '');
 
+  useEffect(() => {
+    if (profile) {
+      if (!isEditingPhone) {
+        setPhoneNumber(profile.phoneNumber || '');
+      }
+      if (!isEditingEmail) {
+        setEmail(profile.email || '');
+      }
+    }
+  }, [profile, isEditingPhone, isEditingEmail]);
+
+  const showSuccessBanner = (msg: string) => {
+    setErrorMessage(null);
+    setSavedMessage(msg);
+    setTimeout(() => setSavedMessage(null), 3000);
+  };
+
   const handleSavePhone = async () => {
     if (!profile) return;
-    setSaving(true);
+    const trimmed = phoneNumber.trim();
+    if (!trimmed) {
+      setErrorMessage('휴대전화 번호를 입력해 주세요.');
+      return;
+    }
+
+    setSavingPhone(true);
+    setErrorMessage(null);
     try {
-      await updateUserProfile(profile.uid, { phoneNumber: phoneNumber.trim() });
+      await updateUserProfile(profile.uid, { phoneNumber: trimmed });
       await refreshProfile();
       setIsEditingPhone(false);
-      setSavedSuccess(true);
-      setTimeout(() => setSavedSuccess(false), 3000);
+      showSuccessBanner('휴대전화 번호가 성공적으로 수정되었습니다.');
     } catch (err) {
       console.error(err);
+      setErrorMessage('휴대전화 번호 수정 중 오류가 발생했습니다.');
     } finally {
-      setSaving(false);
+      setSavingPhone(false);
+    }
+  };
+
+  const handleSaveEmail = async () => {
+    if (!profile) return;
+    const trimmed = email.trim();
+    if (!trimmed) {
+      setErrorMessage('이메일 주소를 입력해 주세요.');
+      return;
+    }
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailPattern.test(trimmed)) {
+      setErrorMessage('올바른 이메일 형식(예: name@leedo.co.kr)을 입력해 주세요.');
+      return;
+    }
+
+    setSavingEmail(true);
+    setErrorMessage(null);
+    try {
+      await updateUserProfile(profile.uid, { email: trimmed });
+      await refreshProfile();
+      setIsEditingEmail(false);
+      showSuccessBanner('연동 계정 이메일이 성공적으로 수정되었습니다.');
+    } catch (err) {
+      console.error(err);
+      setErrorMessage('이메일 수정 중 오류가 발생했습니다.');
+    } finally {
+      setSavingEmail(false);
     }
   };
 
@@ -115,10 +163,17 @@ export const MyProfileView: React.FC = () => {
             상세 인사 정보
           </h3>
 
-          {savedSuccess && (
-            <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              <span>연락처 정보가 성공적으로 업데이트되었습니다.</span>
+          {savedMessage && (
+            <div className="flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800 font-medium">
+              <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+              <span>{savedMessage}</span>
+            </div>
+          )}
+
+          {errorMessage && (
+            <div className="flex items-center gap-2 rounded-xl bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700 font-medium">
+              <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+              <span>{errorMessage}</span>
             </div>
           )}
 
@@ -149,12 +204,18 @@ export const MyProfileView: React.FC = () => {
               <span className="font-semibold text-slate-800">{profile?.assignedSite}</span>
             </div>
 
+            {/* 휴대전화 번호 수정 */}
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 sm:col-span-2">
               <div className="flex items-center justify-between mb-1">
                 <span className="text-slate-500">휴대전화 번호</span>
                 {!isEditingPhone ? (
                   <button
-                    onClick={() => setIsEditingPhone(true)}
+                    type="button"
+                    onClick={() => {
+                      setPhoneNumber(profile?.phoneNumber || '');
+                      setErrorMessage(null);
+                      setIsEditingPhone(true);
+                    }}
                     className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 cursor-pointer"
                   >
                     <Edit2 className="h-3 w-3" />
@@ -163,37 +224,108 @@ export const MyProfileView: React.FC = () => {
                 ) : (
                   <div className="flex items-center gap-2">
                     <button
-                      onClick={() => setIsEditingPhone(false)}
-                      className="text-[11px] text-slate-500"
+                      type="button"
+                      onClick={() => {
+                        setPhoneNumber(profile?.phoneNumber || '');
+                        setIsEditingPhone(false);
+                        setErrorMessage(null);
+                      }}
+                      className="text-[11px] text-slate-500 hover:text-slate-700 cursor-pointer"
                     >
                       취소
                     </button>
                     <button
-                      disabled={saving}
+                      type="button"
+                      disabled={savingPhone}
                       onClick={handleSavePhone}
-                      className="text-[11px] font-bold text-blue-600"
+                      className="text-[11px] font-bold text-blue-600 hover:text-blue-700 cursor-pointer disabled:opacity-50"
                     >
-                      {saving ? '저장 중...' : '저장'}
+                      {savingPhone ? '저장 중...' : '저장'}
                     </button>
                   </div>
                 )}
               </div>
 
               {!isEditingPhone ? (
-                <div className="font-semibold text-slate-800">{profile?.phoneNumber}</div>
+                <div className="font-semibold text-slate-800">{profile?.phoneNumber || '-'}</div>
               ) : (
                 <input
                   type="tel"
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs text-slate-800 outline-none"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleSavePhone();
+                    }
+                  }}
+                  placeholder="예: 010-1234-5678"
+                  className="w-full rounded-lg border border-blue-300 bg-white p-2 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20"
+                  autoFocus
                 />
               )}
             </div>
 
+            {/* 연동 계정 이메일 수정 */}
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 sm:col-span-2">
-              <span className="text-slate-500 block mb-1">연동 계정 이메일</span>
-              <span className="font-medium text-slate-800">{profile?.email}</span>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-slate-500">연동 계정 이메일</span>
+                {!isEditingEmail ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmail(profile?.email || '');
+                      setErrorMessage(null);
+                      setIsEditingEmail(true);
+                    }}
+                    className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 cursor-pointer"
+                  >
+                    <Edit2 className="h-3 w-3" />
+                    <span>수정</span>
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEmail(profile?.email || '');
+                        setIsEditingEmail(false);
+                        setErrorMessage(null);
+                      }}
+                      className="text-[11px] text-slate-500 hover:text-slate-700 cursor-pointer"
+                    >
+                      취소
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingEmail}
+                      onClick={handleSaveEmail}
+                      className="text-[11px] font-bold text-blue-600 hover:text-blue-700 cursor-pointer disabled:opacity-50"
+                    >
+                      {savingEmail ? '저장 중...' : '저장'}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {!isEditingEmail ? (
+                <div className="font-medium text-slate-800">{profile?.email || '-'}</div>
+              ) : (
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleSaveEmail();
+                    }
+                  }}
+                  placeholder="예: name@leedo.co.kr"
+                  className="w-full rounded-lg border border-blue-300 bg-white p-2 text-xs text-slate-800 outline-none focus:ring-2 focus:ring-blue-500/20"
+                  autoFocus
+                />
+              )}
             </div>
           </div>
 

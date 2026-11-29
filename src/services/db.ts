@@ -175,6 +175,19 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
     if (snap.exists()) {
       const data = snap.data() as UserProfile;
       if (!data.team && data.department) data.team = data.department;
+
+      const localTime = cachedUser?.updatedAt ? new Date(cachedUser.updatedAt).getTime() : 0;
+      const dbTime = data.updatedAt ? new Date(data.updatedAt).getTime() : 0;
+
+      if (cachedUser && localTime > dbTime) {
+        return cachedUser;
+      }
+
+      // Sync fresh Firestore user back into local cache
+      const nextCache = cachedUsers.some((u) => u.uid === uid)
+        ? cachedUsers.map((u) => (u.uid === uid ? { ...u, ...data } : u))
+        : [...cachedUsers, data];
+      setLocalCache('users', nextCache);
       return data;
     }
   } catch (err) {
@@ -203,17 +216,57 @@ export async function updateUserProfile(
   uid: string,
   data: Partial<UserProfile>
 ): Promise<void> {
+  const now = new Date().toISOString();
   const cachedUsers = getLocalCache<UserProfile[]>('users', DEFAULT_USERS);
-  const updated = cachedUsers.map((u) =>
-    u.uid === uid ? { ...u, ...data, updatedAt: new Date().toISOString() } : u
-  );
+  const existingUser =
+    cachedUsers.find((u) => u.uid === uid) || DEFAULT_USERS.find((u) => u.uid === uid);
+
+  let updated: UserProfile[];
+  if (cachedUsers.some((u) => u.uid === uid)) {
+    updated = cachedUsers.map((u) =>
+      u.uid === uid ? { ...u, ...data, updatedAt: now } : u
+    );
+  } else if (existingUser) {
+    updated = [{ ...existingUser, ...data, updatedAt: now }, ...cachedUsers];
+  } else {
+    updated = cachedUsers;
+  }
   setLocalCache('users', updated);
 
+  // Keep active browser session synchronized immediately
+  if (typeof window !== 'undefined') {
+    const syncSession = (storage: Storage) => {
+      try {
+        const raw = storage.getItem('leedo_current_session');
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as UserProfile;
+        if (parsed?.uid === uid) {
+          storage.setItem(
+            'leedo_current_session',
+            JSON.stringify({ ...parsed, ...data, updatedAt: now })
+          );
+        }
+      } catch {
+        // ignore
+      }
+    };
+    syncSession(localStorage);
+    syncSession(sessionStorage);
+  }
+
   try {
-    await updateDoc(doc(db, 'users', uid), {
-      ...data,
-      updatedAt: new Date().toISOString(),
-    });
+    const userRef = doc(db, 'users', uid);
+    try {
+      await updateDoc(userRef, {
+        ...data,
+        updatedAt: now,
+      });
+    } catch {
+      const fullPayload = existingUser
+        ? { ...existingUser, ...data, updatedAt: now }
+        : { uid, ...data, updatedAt: now };
+      await setDoc(userRef, fullPayload, { merge: true });
+    }
   } catch (err) {
     console.warn('Firestore updateUserProfile fallback saved locally:', err);
   }
@@ -297,12 +350,23 @@ export async function getAllUsers(): Promise<UserProfile[]> {
         if (!existing) {
           mergedMap.set(u.uid, u);
         } else {
-          mergedMap.set(u.uid, {
-            ...existing,
-            ...u,
-            loginId: u.loginId || existing.loginId,
-            loginPassword: u.loginPassword || existing.loginPassword,
-          });
+          const localTime = existing.updatedAt ? new Date(existing.updatedAt).getTime() : 0;
+          const dbTime = u.updatedAt ? new Date(u.updatedAt).getTime() : 0;
+          if (localTime > dbTime) {
+            mergedMap.set(u.uid, {
+              ...u,
+              ...existing,
+              loginId: existing.loginId || u.loginId,
+              loginPassword: existing.loginPassword || u.loginPassword,
+            });
+          } else {
+            mergedMap.set(u.uid, {
+              ...existing,
+              ...u,
+              loginId: u.loginId || existing.loginId,
+              loginPassword: u.loginPassword || existing.loginPassword,
+            });
+          }
         }
       });
 
@@ -1548,8 +1612,12 @@ export async function purgeAllTestAccounts(): Promise<void> {
 
     await deleteDoc(doc(db, 'employee_of_the_month', 'star-2026-10')).catch(() => {});
 
-    // Ensure super-admin-root is present in Firestore
-    await setDoc(doc(db, 'users', DEFAULT_USERS[0].uid), DEFAULT_USERS[0], { merge: true }).catch(() => {});
+    // Ensure super-admin-root exists in Firestore without overwriting saved changes
+    const superAdminRef = doc(db, 'users', DEFAULT_USERS[0].uid);
+    const superAdminSnap = await getDoc(superAdminRef);
+    if (!superAdminSnap.exists()) {
+      await setDoc(superAdminRef, DEFAULT_USERS[0]);
+    }
   } catch (err) {
     console.warn('Firestore purge error:', err);
   }

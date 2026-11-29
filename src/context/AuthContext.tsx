@@ -58,26 +58,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     testFirestoreConnection();
-    purgeAllTestAccounts().catch(() => {});
 
     // Check if auto-login session exists and refresh latest status from DB
     const initAuth = async () => {
+      await purgeAllTestAccounts().catch(() => {});
+
       const isAutoLogin = localStorage.getItem('leedo_auto_login') === 'true';
       const saved =
         localStorage.getItem('leedo_current_session') ||
         sessionStorage.getItem('leedo_current_session');
 
-      if (saved && isAutoLogin) {
+      if (saved && (isAutoLogin || !localStorage.getItem('leedo_logged_out'))) {
         try {
           const parsed = JSON.parse(saved) as UserProfile;
           if (parsed && parsed.uid) {
             const fresh = await getUserProfile(parsed.uid);
             if (fresh && fresh.status === 'active') {
               setProfile(fresh);
-              localStorage.setItem('leedo_current_session', JSON.stringify(fresh));
+              if (isAutoLogin) {
+                localStorage.setItem('leedo_current_session', JSON.stringify(fresh));
+              } else {
+                sessionStorage.setItem('leedo_current_session', JSON.stringify(fresh));
+              }
             } else if (fresh) {
               setProfile(fresh);
-            } else {
+            } else if (isAutoLogin) {
               setProfile(null);
             }
           }
@@ -90,6 +95,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     initAuth();
   }, []);
+
+  useEffect(() => {
+    const handleUsersUpdated = async () => {
+      if (!profile?.uid) return;
+      const fresh = await getUserProfile(profile.uid);
+      if (fresh) {
+        setProfile(fresh);
+        if (localStorage.getItem('leedo_auto_login') === 'true') {
+          localStorage.setItem('leedo_current_session', JSON.stringify(fresh));
+        } else {
+          sessionStorage.setItem('leedo_current_session', JSON.stringify(fresh));
+        }
+      }
+    };
+
+    window.addEventListener('leedo_users_updated', handleUsersUpdated);
+    return () => {
+      window.removeEventListener('leedo_users_updated', handleUsersUpdated);
+    };
+  }, [profile?.uid]);
 
   const loginWithCredentials = async (
     loginIdInput: string,
