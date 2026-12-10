@@ -489,7 +489,7 @@ export async function registerEmployeeApplication(data: {
     employeeNumber: `LD-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
     team: data.team,
     department: data.team,
-    assignedSite: data.assignedSite || '힐스테이트 센트럴 송도',
+    assignedSite: data.assignedSite || '',
     position: data.position,
     phoneNumber: data.phoneNumber.trim(),
     email: data.email?.trim() || `${creds.loginId}@leedo.co.kr`,
@@ -588,26 +588,53 @@ export const DEFAULT_PROJECT_SITES: ProjectSite[] = [
   },
 ];
 
+export function sortProjectSitesNewestFirst(sites: ProjectSite[]): ProjectSite[] {
+  const getSortTimestamp = (site: ProjectSite): number => {
+    if (site.createdAt) {
+      const parsed = Date.parse(site.createdAt);
+      if (!Number.isNaN(parsed)) return parsed;
+    }
+    const idMatch = /^site_(\d+)$/.exec(site.id || '');
+    if (idMatch) {
+      const ts = Number(idMatch[1]);
+      if (!Number.isNaN(ts)) return ts;
+    }
+    return 0;
+  };
+
+  return [...sites].sort((a, b) => {
+    const diff = getSortTimestamp(b) - getSortTimestamp(a);
+    if (diff !== 0) return diff;
+    return (b.id || '').localeCompare(a.id || '');
+  });
+}
+
 export async function getProjectSites(): Promise<ProjectSite[]> {
   try {
     const snap = await getDocs(collection(db, 'projects'));
     if (!snap.empty) {
-      const sites = snap.docs.map((d) => d.data() as ProjectSite);
+      const sites = sortProjectSitesNewestFirst(
+        snap.docs.map((d) => d.data() as ProjectSite)
+      );
       setLocalCache('projects', sites);
       return sites;
     }
   } catch (err) {
     console.warn('Firestore getProjectSites fallback to local:', err);
   }
-  return getLocalCache('projects', DEFAULT_PROJECT_SITES);
+  return sortProjectSitesNewestFirst(
+    getLocalCache('projects', DEFAULT_PROJECT_SITES)
+  );
 }
 
 export async function saveProjectSite(site: ProjectSite): Promise<void> {
   const current = getLocalCache('projects', DEFAULT_PROJECT_SITES);
   const exists = current.findIndex((s) => s.id === site.id);
-  const updated = exists >= 0
-    ? current.map((s) => (s.id === site.id ? site : s))
-    : [site, ...current];
+  const updated = sortProjectSitesNewestFirst(
+    exists >= 0
+      ? current.map((s) => (s.id === site.id ? site : s))
+      : [site, ...current]
+  );
   setLocalCache('projects', updated);
 
   try {

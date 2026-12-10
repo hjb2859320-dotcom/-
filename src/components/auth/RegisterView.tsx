@@ -7,8 +7,8 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { getCompanyTeams, getProjectSites } from '../../services/db';
-import type { CompanyTeam, ProjectSite, AllowedPosition } from '../../types';
+import { getCompanyTeams } from '../../services/db';
+import type { CompanyTeam, AllowedPosition } from '../../types';
 import { LeedoLogo } from '../common/LeedoLogo';
 
 interface RegisterViewProps {
@@ -22,12 +22,10 @@ const POSITIONS: AllowedPosition[] = ['대표', '이사', '본부장', '팀장',
 export const RegisterView: React.FC<RegisterViewProps> = ({ onBackToLogin }) => {
   const { registerProfile } = useAuth();
   const [teams, setTeams] = useState<CompanyTeam[]>([]);
-  const [projectSites, setProjectSites] = useState<ProjectSite[]>([]);
 
   const [formData, setFormData] = useState({
     name: '',
     team: '영업1팀',
-    assignedSite: '힐스테이트 센트럴 송도',
     position: '과장' as AllowedPosition,
     phoneNumber: '',
     email: '',
@@ -44,13 +42,6 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onBackToLogin }) => 
       if (tList && tList.length > 0) {
         setTeams(tList);
         setFormData((prev) => ({ ...prev, team: tList[0].name }));
-      }
-    });
-
-    getProjectSites().then((sList) => {
-      if (sList && sList.length > 0) {
-        setProjectSites(sList);
-        setFormData((prev) => ({ ...prev, assignedSite: sList[0].name }));
       }
     });
   }, []);
@@ -78,7 +69,6 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onBackToLogin }) => 
         name: formData.name.trim(),
         team: formData.team,
         department: formData.team,
-        assignedSite: formData.assignedSite,
         position: formData.position,
         phoneNumber: formData.phoneNumber.trim(),
         email: formData.email.trim(),
@@ -259,27 +249,6 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onBackToLogin }) => 
                 ))}
               </select>
             </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">
-              담당 분양 현장
-            </label>
-            <select
-              value={formData.assignedSite}
-              onChange={(e) => setFormData({ ...formData, assignedSite: e.target.value })}
-              className="w-full rounded-xl border border-slate-600 bg-slate-900/80 px-3 py-2.5 text-xs text-white focus:border-amber-400 focus:ring-1 focus:ring-amber-400 outline-none"
-            >
-              {projectSites.length > 0 ? (
-                projectSites.map((site) => (
-                  <option key={site.id} value={site.name}>
-                    {site.name}
-                  </option>
-                ))
-              ) : (
-                <option value="힐스테이트 센트럴 송도">힐스테이트 센트럴 송도</option>
-              )}
-            </select>
           </div>
 
           <div>

@@ -558,12 +558,6 @@ export const Header: React.FC<HeaderProps> = ({
                 <div className="text-[10px] text-blue-600 font-semibold mt-1 flex items-center gap-1">
                   <Building2 className="h-3 w-3" />
                   <span>{profile?.team || '팀 미배정'}</span>
-                  {profile?.assignedSite && (
-                    <>
-                      <span className="text-slate-300">•</span>
-                      <span className="text-slate-600 truncate">{profile.assignedSite}</span>
-                    </>
-                  )}
                 </div>
               </div>
 

@@ -266,7 +266,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       {pe.name} <span className="font-normal text-slate-500">({pe.employeeNumber})</span>
                     </div>
                     <div className="text-[11px] text-slate-500 mt-0.5">
-                      {pe.department} | {pe.assignedSite}
+                      {pe.team || pe.department} · {pe.position}
                     </div>
                   </div>
                   <button

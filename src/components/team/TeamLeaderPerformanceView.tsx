@@ -2,7 +2,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   Users,
   Calendar,
-  Building,
   TrendingUp,
   FileSpreadsheet,
   Download,
@@ -36,8 +35,8 @@ import {
   Line,
 } from 'recharts';
 import { useAuth } from '../../context/AuthContext';
-import { getAllPerformances, getAllUsers, getCompanyTeams, getProjectSites } from '../../services/db';
-import type { PerformanceRecord, UserProfile, CompanyTeam, ProjectSite } from '../../types';
+import { getAllPerformances, getAllUsers, getCompanyTeams } from '../../services/db';
+import type { PerformanceRecord, UserProfile, CompanyTeam } from '../../types';
 
 interface TeamLeaderPerformanceViewProps {
   onOpenRegister?: () => void;
@@ -50,7 +49,6 @@ export const TeamLeaderPerformanceView: React.FC<TeamLeaderPerformanceViewProps>
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [performances, setPerformances] = useState<PerformanceRecord[]>([]);
   const [teams, setTeams] = useState<CompanyTeam[]>([]);
-  const [projects, setProjects] = useState<ProjectSite[]>([]);
 
   // Selected Team: Team leader defaults to their own team; Admin can switch
   const [selectedTeam, setSelectedTeam] = useState<string>(profile?.team || '영업1팀');
@@ -75,16 +73,14 @@ export const TeamLeaderPerformanceView: React.FC<TeamLeaderPerformanceViewProps>
   const loadData = async () => {
     setIsRefreshing(true);
     try {
-      const [uList, pList, tList, prjList] = await Promise.all([
+      const [uList, pList, tList] = await Promise.all([
         getAllUsers(),
         getAllPerformances(),
         getCompanyTeams(),
-        getProjectSites(),
       ]);
       setUsers(uList || []);
       setPerformances(pList || []);
       setTeams(tList || []);
-      setProjects(prjList || []);
       setLastRefreshed(new Date());
     } catch (err) {
       console.error('Failed to load team performances:', err);
@@ -205,8 +201,7 @@ export const TeamLeaderPerformanceView: React.FC<TeamLeaderPerformanceViewProps>
         (item) =>
           item.member.name.toLowerCase().includes(term) ||
           item.member.employeeNumber?.toLowerCase().includes(term) ||
-          item.member.position?.toLowerCase().includes(term) ||
-          item.member.assignedSite?.toLowerCase().includes(term)
+          item.member.position?.toLowerCase().includes(term)
       );
     }
 
@@ -305,7 +300,6 @@ export const TeamLeaderPerformanceView: React.FC<TeamLeaderPerformanceViewProps>
       '성명',
       '사번',
       '직급',
-      '담당현장',
       '조회기준월',
       '총내방객수',
       '신규방문',
@@ -321,7 +315,6 @@ export const TeamLeaderPerformanceView: React.FC<TeamLeaderPerformanceViewProps>
       item.member.name,
       item.member.employeeNumber || '',
       item.member.position,
-      item.member.assignedSite || '',
       selectedYearMonth,
       item.totalVisitors,
       item.newVisitors,
@@ -810,7 +803,6 @@ export const TeamLeaderPerformanceView: React.FC<TeamLeaderPerformanceViewProps>
               <tr className="border-b border-slate-200 bg-slate-100/70 text-[11px] font-black text-slate-600 uppercase tracking-wider">
                 <th className="py-3.5 pl-6 pr-3 whitespace-nowrap">팀원 정보</th>
                 <th className="py-3.5 px-3 whitespace-nowrap">직급 / 사번</th>
-                <th className="py-3.5 px-3 whitespace-nowrap">담당 분양 현장</th>
                 <th className="py-3.5 px-3 text-center bg-blue-50/50 text-blue-900 border-x border-blue-100 whitespace-nowrap">
                   월별 내방객 수
                 </th>
@@ -864,14 +856,6 @@ export const TeamLeaderPerformanceView: React.FC<TeamLeaderPerformanceViewProps>
                       <div className="font-bold text-slate-800 whitespace-nowrap">{item.member.position}</div>
                       <div className="text-[10px] text-slate-400 font-mono whitespace-nowrap">
                         {item.member.employeeNumber || '-'}
-                      </div>
-                    </td>
-
-                    {/* 담당 분양 현장 */}
-                    <td className="py-4 px-3 whitespace-nowrap">
-                      <div className="flex items-center gap-1 text-slate-700 font-semibold whitespace-nowrap">
-                        <Building className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                        <span className="truncate max-w-[160px] whitespace-nowrap">{item.member.assignedSite || '전사 통합'}</span>
                       </div>
                     </td>
 
@@ -936,7 +920,7 @@ export const TeamLeaderPerformanceView: React.FC<TeamLeaderPerformanceViewProps>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                  <td colSpan={7} className="py-12 text-center text-slate-400">
                     <Users className="mx-auto h-8 w-8 text-slate-300 mb-2" />
                     <p className="font-semibold">조회된 팀원이 없거나 등록된 실적이 없습니다.</p>
                   </td>
@@ -977,9 +961,8 @@ export const TeamLeaderPerformanceView: React.FC<TeamLeaderPerformanceViewProps>
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                        <Building className="h-3 w-3 text-slate-400 shrink-0" />
-                        <span className="truncate max-w-[180px]">{item.member.assignedSite || '전사 통합'}</span>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        <span>{item.member.employeeNumber || selectedTeam}</span>
                       </div>
                     </div>
                   </div>
@@ -1121,7 +1104,7 @@ const MemberDetailModal: React.FC<MemberDetailModalProps> = ({
                 <span className="text-xs text-slate-400">({team})</span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                사번: {member.employeeNumber || '-'} • 담당 현장: {member.assignedSite || '전사 통합'}
+                사번: {member.employeeNumber || '-'}
               </p>
             </div>
           </div>

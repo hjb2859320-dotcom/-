@@ -21,7 +21,7 @@ export interface UserProfile {
   employeeNumber?: string; // 시스템 내부 식별코드
   team: string; // 소속 팀 e.g. 영업1팀, 영업2팀, 분양기획팀
   department?: string; // 하위 호환성 유지
-  assignedSite: string; // 담당 분양 현장
+  assignedSite?: string; // 하위 호환용 (직원정보 UI 미표시)
   position: AllowedPosition | string; // 직급: 대표, 이사, 본부장, 실장, 과장, 대리, 주임, 관리자
   phoneNumber: string; // 휴대전화 번호
   email: string;
@@ -128,7 +128,7 @@ export interface EmployeeOfTheMonth {
   employeeName: string;
   team: string;
   department?: string;
-  assignedSite: string;
+  assignedSite?: string;
   position?: string;
   criteriaCategory: AwardCriteria;
   reason: string;

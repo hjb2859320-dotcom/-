@@ -277,7 +277,7 @@ export const MyPerformanceList: React.FC<MyPerformanceListProps> = ({ onOpenRegi
               <option value="all">전체 현장 (이전 현장 포함)</option>
               {projectSites.map((s) => (
                 <option key={s.id} value={s.name}>
-                  {s.name} {profile?.assignedSite === s.name ? '(현재 배정)' : ''}
+                  {s.name}
                 </option>
               ))}
             </select>

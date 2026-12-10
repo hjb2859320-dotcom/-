@@ -49,7 +49,7 @@ export const PerformanceRegisterModal: React.FC<PerformanceRegisterModalProps> =
 
   const [perfType, setPerfType] = useState<PerformanceType>('contract');
   const [date, setDate] = useState(todayStr);
-  const [siteName, setSiteName] = useState(profile?.assignedSite || '힐스테이트 센트럴 송도');
+  const [siteName, setSiteName] = useState('');
 
   // Contract specific fields
   const [contractIdentifier, setContractIdentifier] = useState('');
@@ -73,11 +73,7 @@ export const PerformanceRegisterModal: React.FC<PerformanceRegisterModalProps> =
       getProjectSites().then((sites) => {
         if (sites && sites.length > 0) {
           setProjectSites(sites);
-          if (profile?.assignedSite) {
-            setSiteName(profile.assignedSite);
-          } else {
-            setSiteName(sites[0].name);
-          }
+          setSiteName(sites[0].name);
         }
       });
       // Reset form
@@ -367,14 +363,9 @@ export const PerformanceRegisterModal: React.FC<PerformanceRegisterModalProps> =
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-slate-700">
-                      분양 현장 <span className="text-rose-500">*</span>
-                    </label>
-                    <span className="text-[10px] text-blue-600 font-medium">
-                      (회원 기본 현장: {profile?.assignedSite || '미배정'})
-                    </span>
-                  </div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    분양 현장 <span className="text-rose-500">*</span>
+                  </label>
                   <select
                     value={siteName}
                     onChange={(e) => setSiteName(e.target.value)}

@@ -68,8 +68,7 @@ export const OrganizationChartView: React.FC = () => {
     const matchName = u.name.toLowerCase().includes(kw);
     const matchTeam = (u.team || u.department || '').toLowerCase().includes(kw);
     const matchPos = (u.position || '').toLowerCase().includes(kw);
-    const matchSite = (u.assignedSite || '').toLowerCase().includes(kw);
-    return matchName || matchTeam || matchPos || matchSite;
+    return matchName || matchTeam || matchPos;
   });
 
   // Group by Team
@@ -118,7 +117,7 @@ export const OrganizationChartView: React.FC = () => {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            이도 소속 임직원의 소속 팀, 직급, 담당 분양 현장 및 사내 연락처를 한눈에 확인합니다.
+            이도 소속 임직원의 소속 팀, 직급 및 사내 연락처를 한눈에 확인합니다.
           </p>
         </div>
 
@@ -154,7 +153,7 @@ export const OrganizationChartView: React.FC = () => {
             type="text"
             value={searchKeyword}
             onChange={(e) => setSearchKeyword(e.target.value)}
-            placeholder="직원 이름, 소속 팀, 직급(대표, 이사, 본부장, 과장 등), 분양 현장 검색"
+            placeholder="직원 이름, 소속 팀, 직급(대표, 이사, 본부장, 과장 등) 검색"
             className="w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-4 py-2.5 text-xs text-slate-800 outline-none focus:border-blue-500"
           />
           <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
@@ -268,11 +267,6 @@ const EmployeeOrgCard: React.FC<EmployeeOrgCardProps> = ({ employee }) => {
       </div>
 
       <div className="mt-3.5 space-y-1.5 text-xs text-slate-600 pt-3 border-t border-slate-100">
-        <div className="flex items-center justify-between">
-          <span className="text-slate-400 text-[11px]">담당 현장:</span>
-          <span className="font-semibold text-slate-800">{employee.assignedSite}</span>
-        </div>
-
         <div className="flex items-center justify-between">
           <span className="text-slate-400 text-[11px]">연락처:</span>
           <a

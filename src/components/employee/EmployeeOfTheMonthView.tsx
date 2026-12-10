@@ -137,7 +137,7 @@ export const EmployeeOfTheMonthView: React.FC = () => {
         employeeName: chosenEmp.name,
         team: chosenEmp.team || chosenEmp.department || '영업1팀',
         department: chosenEmp.team || chosenEmp.department || '영업1팀',
-        assignedSite: chosenEmp.assignedSite,
+        assignedSite: chosenEmp.assignedSite || '',
         position: chosenEmp.position,
         criteriaCategory: formData.criteriaCategory,
         reason: formData.reason.trim(),
@@ -280,7 +280,7 @@ export const EmployeeOfTheMonthView: React.FC = () => {
                     {a.employeeName} {a.position || '직원'}
                   </h3>
                   <div className="text-xs text-slate-500 mt-0.5">
-                    {a.team || a.department} | {a.assignedSite}
+                    {a.team || a.department}
                   </div>
 
                   <div className="mt-3 inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-[11px] font-bold text-amber-900">
@@ -487,9 +487,9 @@ export const EmployeeOfTheMonthView: React.FC = () => {
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-500">소속 / 현장:</span>
+                  <span className="text-slate-500">소속 팀:</span>
                   <span className="font-bold text-slate-900">
-                    {awardToDelete.team || awardToDelete.department} | {awardToDelete.assignedSite}
+                    {awardToDelete.team || awardToDelete.department}
                   </span>
                 </div>
               </div>

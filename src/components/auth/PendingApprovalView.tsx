@@ -4,7 +4,6 @@ import {
   RotateCw,
   LogOut,
   AlertOctagon,
-  Building2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
@@ -80,10 +79,6 @@ export const PendingApprovalView: React.FC = () => {
           <div className="flex justify-between border-b border-slate-800 pb-2">
             <span className="text-slate-400">소속 팀:</span>
             <span className="font-medium text-white">{profile?.team || profile?.department}</span>
-          </div>
-          <div className="flex justify-between border-b border-slate-800 pb-2">
-            <span className="text-slate-400">담당 분양 현장:</span>
-            <span className="font-medium text-white">{profile?.assignedSite}</span>
           </div>
           <div className="flex justify-between pt-1">
             <span className="text-slate-400">신청 일시:</span>

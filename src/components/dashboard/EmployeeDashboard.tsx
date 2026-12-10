@@ -24,12 +24,14 @@ import {
   getNotices,
   getEvents,
   getLatestEmployeeOfTheMonth,
+  getProjectSites,
 } from '../../services/db';
 import type {
   PerformanceRecord,
   Notice,
   InternalEvent,
   EmployeeOfTheMonth,
+  ProjectSite,
 } from '../../types';
 import { MonthlyPerformanceChart } from './MonthlyPerformanceChart';
 
@@ -51,6 +53,7 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
   const [notices, setNotices] = useState<Notice[]>([]);
   const [events, setEvents] = useState<InternalEvent[]>([]);
   const [starEmployee, setStarEmployee] = useState<EmployeeOfTheMonth | null>(null);
+  const [projectSites, setProjectSites] = useState<ProjectSite[]>([]);
   const [loading, setLoading] = useState(true);
 
   const now = new Date();
@@ -62,17 +65,19 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
     if (!profile) return;
     setLoading(true);
     try {
-      const [empRecords, allNotices, allEvents, latestStar] = await Promise.all([
+      const [empRecords, allNotices, allEvents, latestStar, allSites] = await Promise.all([
         getPerformancesByEmployee(profile.uid),
         getNotices(),
         getEvents(),
         getLatestEmployeeOfTheMonth(),
+        getProjectSites(),
       ]);
 
       setRecords(empRecords || []);
       setNotices(allNotices || []);
       setEvents(allEvents || []);
       setStarEmployee(latestStar || null);
+      setProjectSites(allSites || []);
     } catch (err) {
       console.error('Error loading dashboard data:', err);
     } finally {
@@ -88,32 +93,39 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
     window.addEventListener('leedo_performances_updated', handleUpdate);
     window.addEventListener('leedo_notices_updated', handleUpdate);
     window.addEventListener('leedo_events_updated', handleUpdate);
+    window.addEventListener('leedo_projects_updated', handleUpdate);
     window.addEventListener('storage', handleUpdate);
     return () => {
       window.removeEventListener('leedo_performances_updated', handleUpdate);
       window.removeEventListener('leedo_notices_updated', handleUpdate);
       window.removeEventListener('leedo_events_updated', handleUpdate);
+      window.removeEventListener('leedo_projects_updated', handleUpdate);
       window.removeEventListener('storage', handleUpdate);
     };
   }, [profile]);
 
-  // Site Scope filter: 'current' (기본: 바뀐 현장에 대한 신규 실적 집계) | 'all' (이전 현장 포함 전체 누적)
-  const currentAssignedSite = profile?.assignedSite || '';
-  const [siteScope, setSiteScope] = useState<'current' | 'all'>('current');
+  // Site Filter: 'all' (전체 현장 누적 실적) or specific site name
+  const [selectedSiteFilter, setSelectedSiteFilter] = useState<string>('all');
 
-  // Check if there are past records from other/previous sites
-  const previousSitesRecords = useMemo(() => {
-    if (!currentAssignedSite) return [];
-    return records.filter((r) => r.siteName && r.siteName !== currentAssignedSite);
-  }, [records, currentAssignedSite]);
+  // Combine registered project sites and any historical site names found in records
+  const availableSiteNames = useMemo(() => {
+    const names = new Set<string>();
+    projectSites.forEach((s) => {
+      if (s.name) names.add(s.name);
+    });
+    records.forEach((r) => {
+      if (r.siteName) names.add(r.siteName);
+    });
+    return Array.from(names);
+  }, [projectSites, records]);
 
-  // Active records to display based on siteScope
+  // Active records to display based on site filter
   const activeRecords = useMemo(() => {
-    if (siteScope === 'current' && currentAssignedSite) {
-      return records.filter((r) => r.siteName === currentAssignedSite);
+    if (selectedSiteFilter !== 'all') {
+      return records.filter((r) => r.siteName === selectedSiteFilter);
     }
     return records;
-  }, [records, siteScope, currentAssignedSite]);
+  }, [records, selectedSiteFilter]);
 
   // Current month metrics (for selected site scope)
   const currentMonthRecords = activeRecords.filter((r) => r.yearMonth === currentYearMonth);
@@ -247,50 +259,33 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
         </button>
       </div>
 
-      {/* 현장 기준 실적 집계 선택 바 (현장 이동 시 이전 실적 보존 및 신규 현장 독립 집계) */}
+      {/* 현장별 실적 조회 필터 바 */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
         <div className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
             <Building2 className="h-4 w-4" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-800">현재 담당 현장:</span>
-              <span className="font-extrabold text-xs text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
-                {currentAssignedSite || '미배정 현장'}
-              </span>
-            </div>
-            {previousSitesRecords.length > 0 && (
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                현장 이동 전 과거 실적 <span className="font-semibold text-slate-700">{previousSitesRecords.length}건</span>은 삭제 없이 안전하게 보존되어 있습니다.
-              </p>
-            )}
+            <div className="text-xs font-bold text-slate-800">현장별 실적 집계 조회</div>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              실적 등록 시 선택한 분양 현장 기준으로 전체 또는 특정 현장의 실적을 조회할 수 있습니다.
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 self-end sm:self-auto shrink-0">
-          <button
-            type="button"
-            onClick={() => setSiteScope('current')}
-            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-              siteScope === 'current'
-                ? 'bg-blue-600 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
+        <div className="flex items-center gap-2 self-end sm:self-auto shrink-0">
+          <select
+            value={selectedSiteFilter}
+            onChange={(e) => setSelectedSiteFilter(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-800 outline-none focus:border-blue-500 cursor-pointer"
           >
-            현재 현장 실적 (새 집계)
-          </button>
-          <button
-            type="button"
-            onClick={() => setSiteScope('all')}
-            className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-              siteScope === 'all'
-                ? 'bg-slate-900 text-amber-400 shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            전체 현장 누적 {previousSitesRecords.length > 0 && `(이전 ${previousSitesRecords.length}건 포함)`}
-          </button>
+            <option value="all">전체 현장 통합 ({records.length}건)</option>
+            {availableSiteNames.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
         </div>
       </div>
 
@@ -387,7 +382,7 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
             </div>
           </div>
           <div className="mt-1.5 text-[10px] sm:text-[11px] text-slate-400 leading-tight keep-all">
-            {siteScope === 'current' ? '현재 현장 누적 유치 실적' : '전체 현장 합산 누적 실적'}
+            {selectedSiteFilter === 'all' ? '전체 현장 합산 누적 실적' : `${selectedSiteFilter} 누적 실적`}
           </div>
         </div>
 
@@ -467,7 +462,7 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
                     {starEmployee.employeeName} {starEmployee.position || '직원'}
                   </div>
                   <div className="text-xs text-slate-500 mt-0.5">
-                    {starEmployee.team || starEmployee.department} | {starEmployee.assignedSite}
+                    {starEmployee.team || starEmployee.department}
                   </div>
                   <div className="mt-2 inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
                     {starEmployee.criteriaCategory === 'contract'

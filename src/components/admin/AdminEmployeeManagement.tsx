@@ -17,7 +17,6 @@ import {
   X,
   UserCheck,
   Send,
-  Building,
   UserPlus,
   Crown,
   Sparkles,
@@ -31,18 +30,16 @@ import {
   updateUserProfile,
   updateUserCredentials,
   deleteUserProfile,
-  getProjectSites,
   getCompanyTeams,
   registerEmployeeApplication,
 } from '../../services/db';
-import type { UserProfile, ProjectSite, CompanyTeam, AllowedPosition } from '../../types';
+import type { UserProfile, CompanyTeam, AllowedPosition } from '../../types';
 
 const POSITIONS: AllowedPosition[] = ['대표', '이사', '본부장', '팀장', '실장', '과장', '대리', '주임', '관리자'];
 
 export const AdminEmployeeManagement: React.FC = () => {
   const { profile, refreshProfile } = useAuth();
   const [users, setUsers] = useState<UserProfile[]>([]);
-  const [projectSites, setProjectSites] = useState<ProjectSite[]>([]);
   const [companyTeams, setCompanyTeams] = useState<CompanyTeam[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -53,7 +50,6 @@ export const AdminEmployeeManagement: React.FC = () => {
   // Modals
   const [userToEdit, setUserToEdit] = useState<UserProfile | null>(null);
   const [editTeam, setEditTeam] = useState('');
-  const [editSite, setEditSite] = useState('');
   const [editPosition, setEditPosition] = useState<AllowedPosition>('과장');
   const [editPhoneNumber, setEditPhoneNumber] = useState('');
   const [editEmail, setEditEmail] = useState('');
@@ -82,7 +78,6 @@ export const AdminEmployeeManagement: React.FC = () => {
     team: '영업1팀',
     position: '과장' as AllowedPosition,
     phoneNumber: '',
-    assignedSite: '힐스테이트 센트럴 송도',
     applicationNote: '',
   });
 
@@ -129,13 +124,11 @@ export const AdminEmployeeManagement: React.FC = () => {
     if (isManual) setRefreshing(true);
     else setLoading(true);
     try {
-      const [uList, sList, tList] = await Promise.all([
+      const [uList, tList] = await Promise.all([
         getAllUsers(),
-        getProjectSites(),
         getCompanyTeams(),
       ]);
       setUsers(uList || []);
-      setProjectSites(sList || []);
       setCompanyTeams(tList || []);
       if (isManual) showToast('직원 및 신청 목록을 새로고침했습니다.');
     } catch (err) {
@@ -231,7 +224,6 @@ export const AdminEmployeeManagement: React.FC = () => {
       await updateUserProfile(userToEdit.uid, {
         team: editTeam,
         department: editTeam,
-        assignedSite: editSite,
         position: editPosition,
         phoneNumber: trimmedPhone,
         email: trimmedEmail || userToEdit.email,
@@ -279,7 +271,6 @@ export const AdminEmployeeManagement: React.FC = () => {
         team: newEmpData.team,
         position: newEmpData.position,
         phoneNumber: newEmpData.phoneNumber.trim(),
-        assignedSite: newEmpData.assignedSite,
         applicationNote: newEmpData.applicationNote.trim(),
       });
 
@@ -296,7 +287,6 @@ export const AdminEmployeeManagement: React.FC = () => {
         team: '영업1팀',
         position: '과장',
         phoneNumber: '',
-        assignedSite: '힐스테이트 센트럴 송도',
         applicationNote: '',
       });
       await loadData();
@@ -328,10 +318,9 @@ export const AdminEmployeeManagement: React.FC = () => {
       const matchName = u.name.toLowerCase().includes(kw);
       const matchId = (u.loginId || '').toLowerCase().includes(kw);
       const matchTeam = (u.team || u.department || '').toLowerCase().includes(kw);
-      const matchSite = (u.assignedSite || '').toLowerCase().includes(kw);
       const matchPos = (u.position || '').toLowerCase().includes(kw);
       const matchPhone = (u.phoneNumber || '').includes(kw);
-      if (!matchName && !matchId && !matchTeam && !matchSite && !matchPos && !matchPhone) {
+      if (!matchName && !matchId && !matchTeam && !matchPos && !matchPhone) {
         return false;
       }
     }
@@ -568,7 +557,6 @@ export const AdminEmployeeManagement: React.FC = () => {
                 <th className="px-4 py-3.5">직원 성명</th>
                 <th className="px-4 py-3.5">접속 아이디</th>
                 <th className="px-4 py-3.5">소속 팀 / 직급</th>
-                <th className="px-4 py-3.5">담당 분양 현장</th>
                 <th className="px-4 py-3.5">연락처 / 이메일</th>
                 <th className="px-4 py-3.5 text-center">계정 상태</th>
                 <th className="px-4 py-3.5 text-center">계정 배포 및 관리</th>
@@ -626,9 +614,6 @@ export const AdminEmployeeManagement: React.FC = () => {
                         <span className="font-semibold text-slate-800">{u.team || u.department}</span>
                         <span className="text-slate-400 mx-1">/</span>
                         <span className="font-bold text-slate-900">{u.position}</span>
-                      </td>
-                      <td className="px-4 py-3.5 font-medium text-slate-800 whitespace-nowrap">
-                        {u.assignedSite}
                       </td>
                       <td className="px-4 py-3.5 text-[11px] text-slate-500 whitespace-nowrap">
                         <div>{u.phoneNumber}</div>
@@ -715,7 +700,6 @@ export const AdminEmployeeManagement: React.FC = () => {
                                 onClick={() => {
                                   setUserToEdit(u);
                                   setEditTeam(u.team || u.department || '영업1팀');
-                                  setEditSite(u.assignedSite);
                                   setEditPosition((u.position as AllowedPosition) || '과장');
                                   setEditPhoneNumber(u.phoneNumber || '');
                                   setEditEmail(u.email || '');
@@ -755,7 +739,7 @@ export const AdminEmployeeManagement: React.FC = () => {
                 })
               ) : (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
+                  <td colSpan={6} className="py-12 text-center text-slate-400">
                     해당 조건의 직원 정보가 없습니다.
                   </td>
                 </tr>
@@ -799,7 +783,7 @@ export const AdminEmployeeManagement: React.FC = () => {
                           )}
                         </div>
                         <div className="text-[11px] text-slate-500 mt-0.5">
-                          {u.team || u.department || '팀 미배정'} · {u.assignedSite}
+                          {u.team || u.department || '팀 미배정'}
                         </div>
                       </div>
                     </div>
@@ -909,7 +893,6 @@ export const AdminEmployeeManagement: React.FC = () => {
                           onClick={() => {
                             setUserToEdit(u);
                             setEditTeam(u.team || u.department || '영업1팀');
-                            setEditSite(u.assignedSite);
                             setEditPosition((u.position as AllowedPosition) || '과장');
                             setEditPhoneNumber(u.phoneNumber || '');
                             setEditEmail(u.email || '');
@@ -1173,21 +1156,6 @@ export const AdminEmployeeManagement: React.FC = () => {
                 </select>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">담당 분양 현장</label>
-                <select
-                  value={editSite}
-                  onChange={(e) => setEditSite(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 outline-none"
-                >
-                  {projectSites.map((s) => (
-                    <option key={s.id} value={s.name}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -1332,21 +1300,6 @@ export const AdminEmployeeManagement: React.FC = () => {
                   placeholder="010-0000-0000"
                   className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 outline-none focus:border-blue-500"
                 />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">담당 분양 현장</label>
-                <select
-                  value={newEmpData.assignedSite}
-                  onChange={(e) => setNewEmpData({ ...newEmpData, assignedSite: e.target.value })}
-                  className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-800 outline-none"
-                >
-                  {projectSites.map((s) => (
-                    <option key={s.id} value={s.name}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
               </div>
 
               <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-[11px] text-blue-900 leading-relaxed">

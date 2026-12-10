@@ -192,16 +192,11 @@ export const MyProfileView: React.FC = () => {
               </span>
             </div>
 
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 sm:col-span-2">
               <span className="text-slate-500 block mb-1">소속 팀</span>
               <span className="font-semibold text-slate-800">
                 {profile?.team || profile?.department || '영업팀'}
               </span>
-            </div>
-
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
-              <span className="text-slate-500 block mb-1">담당 분양 사업지</span>
-              <span className="font-semibold text-slate-800">{profile?.assignedSite}</span>
             </div>
 
             {/* 휴대전화 번호 수정 */}
@@ -330,7 +325,7 @@ export const MyProfileView: React.FC = () => {
           </div>
 
           <div className="pt-2 text-[11px] text-slate-400">
-            * 소속 팀 이동 및 담당 분양 현장 변경은 관리자를 통해서만 변경 가능합니다.
+            * 소속 팀 이동 및 직급 변경은 관리자를 통해서만 변경 가능합니다.
           </div>
         </div>
       </div>
