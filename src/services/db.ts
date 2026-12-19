@@ -737,10 +737,6 @@ export async function registerPerformance(
   record: PerformanceRecord,
   user: { uid: string; name: string }
 ): Promise<void> {
-  const current = getLocalCache<PerformanceRecord[]>('performances', DEFAULT_PERFORMANCES);
-  const updated = [record, ...current.filter((p) => p.id !== record.id)];
-  setLocalCache('performances', updated);
-
   const logId = `log_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const auditLog: PerformanceAuditLog = {
     id: logId,
@@ -756,14 +752,21 @@ export async function registerPerformance(
     timestamp: new Date().toISOString(),
   };
 
-  const logs = getLocalCache<PerformanceAuditLog[]>('performance_audit_logs', DEFAULT_AUDIT_LOGS);
-  setLocalCache('performance_audit_logs', [auditLog, ...logs]);
+  // 1. Write primary performance record to Firestore FIRST; throw on failure without updating local cache or emitting event
+  await setDoc(doc(db, 'performances', record.id), record);
 
+  // 2. Only after Firestore write succeeds, update local cache
+  const current = getLocalCache<PerformanceRecord[]>('performances', DEFAULT_PERFORMANCES);
+  const updated = [record, ...current.filter((p) => p.id !== record.id)];
+  setLocalCache('performances', updated);
+
+  // 3. Record audit log after primary write succeeds (avoid throwing here so caller doesn't retry and create a duplicate)
   try {
-    await setDoc(doc(db, 'performances', record.id), record);
     await setDoc(doc(db, 'performance_audit_logs', logId), auditLog);
-  } catch (err) {
-    console.warn('Firestore registerPerformance fallback stored locally:', err);
+    const logs = getLocalCache<PerformanceAuditLog[]>('performance_audit_logs', DEFAULT_AUDIT_LOGS);
+    setLocalCache('performance_audit_logs', [auditLog, ...logs]);
+  } catch (logErr) {
+    console.warn('Firestore registerPerformance audit log save failed:', logErr);
   }
 
   if (typeof window !== 'undefined') {
@@ -779,13 +782,7 @@ export async function updatePerformanceRecord(
 ): Promise<void> {
   const current = getLocalCache<PerformanceRecord[]>('performances', DEFAULT_PERFORMANCES);
   const target = current.find((p) => p.id === performanceId);
-
-  const updated = current.map((p) =>
-    p.id === performanceId
-      ? { ...p, ...data, updatedAt: new Date().toISOString() }
-      : p
-  );
-  setLocalCache('performances', updated);
+  const updatedAt = new Date().toISOString();
 
   const logId = `log_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const actionType = data.status === 'cancelled' ? 'cancel' : 'update';
@@ -801,20 +798,30 @@ export async function updatePerformanceRecord(
     performedBy: user.uid,
     performedByName: user.name,
     details: detailMsg,
-    timestamp: new Date().toISOString(),
+    timestamp: updatedAt,
   };
 
-  const logs = getLocalCache<PerformanceAuditLog[]>('performance_audit_logs', DEFAULT_AUDIT_LOGS);
-  setLocalCache('performance_audit_logs', [auditLog, ...logs]);
+  // 1. Update primary performance record in Firestore FIRST; throw on failure without updating local cache or emitting event
+  await updateDoc(doc(db, 'performances', performanceId), {
+    ...data,
+    updatedAt,
+  });
 
+  // 2. Only after Firestore update succeeds, update local cache with matching updatedAt
+  const updated = current.map((p) =>
+    p.id === performanceId
+      ? { ...p, ...data, updatedAt }
+      : p
+  );
+  setLocalCache('performances', updated);
+
+  // 3. Record audit log after primary update succeeds
   try {
-    await updateDoc(doc(db, 'performances', performanceId), {
-      ...data,
-      updatedAt: new Date().toISOString(),
-    });
     await setDoc(doc(db, 'performance_audit_logs', logId), auditLog);
-  } catch (err) {
-    console.warn('Firestore updatePerformanceRecord fallback saved locally:', err);
+    const logs = getLocalCache<PerformanceAuditLog[]>('performance_audit_logs', DEFAULT_AUDIT_LOGS);
+    setLocalCache('performance_audit_logs', [auditLog, ...logs]);
+  } catch (logErr) {
+    console.warn('Firestore updatePerformanceRecord audit log save failed:', logErr);
   }
 
   if (typeof window !== 'undefined') {
@@ -828,8 +835,6 @@ export async function deletePerformanceRecord(
 ): Promise<void> {
   const current = getLocalCache<PerformanceRecord[]>('performances', DEFAULT_PERFORMANCES);
   const target = current.find((p) => p.id === performanceId);
-  const updated = current.filter((p) => p.id !== performanceId);
-  setLocalCache('performances', updated);
 
   const logId = `log_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const auditLog: PerformanceAuditLog = {
@@ -842,14 +847,20 @@ export async function deletePerformanceRecord(
     timestamp: new Date().toISOString(),
   };
 
-  const logs = getLocalCache<PerformanceAuditLog[]>('performance_audit_logs', DEFAULT_AUDIT_LOGS);
-  setLocalCache('performance_audit_logs', [auditLog, ...logs]);
+  // 1. Delete primary performance record from Firestore FIRST; throw on failure without updating local cache or emitting event
+  await deleteDoc(doc(db, 'performances', performanceId));
 
+  // 2. Only after Firestore delete succeeds, remove from local cache
+  const updated = current.filter((p) => p.id !== performanceId);
+  setLocalCache('performances', updated);
+
+  // 3. Record audit log after primary delete succeeds
   try {
-    await deleteDoc(doc(db, 'performances', performanceId));
     await setDoc(doc(db, 'performance_audit_logs', logId), auditLog);
-  } catch (err) {
-    console.warn('Firestore deletePerformanceRecord fallback saved locally:', err);
+    const logs = getLocalCache<PerformanceAuditLog[]>('performance_audit_logs', DEFAULT_AUDIT_LOGS);
+    setLocalCache('performance_audit_logs', [auditLog, ...logs]);
+  } catch (logErr) {
+    console.warn('Firestore deletePerformanceRecord audit log save failed:', logErr);
   }
 
   if (typeof window !== 'undefined') {

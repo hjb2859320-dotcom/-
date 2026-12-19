@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { LeedoLogo } from '../common/LeedoLogo';
+import { PWAInstallButton } from '../pwa/PWAInstallButton';
 
 interface LoginViewProps {
   onGoToRegister: () => void;
@@ -169,6 +170,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onGoToRegister }) => {
               <span>신규 직원 등록 신청</span>
               <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
             </button>
+            <PWAInstallButton variant="login" />
           </div>
 
           {/* Footer note: strictly 'VAMOS' */}

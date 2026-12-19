@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "VAMOS INSIDE",
+  "short_name": "VAMOS",
+  "description": "VAMOS 임직원 전용 업무포털 및 분양 실적 통계 관리 시스템",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0F1E36",
+  "background_color": "#0F1E36",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

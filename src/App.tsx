@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Header } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
@@ -23,6 +23,7 @@ import { AdminPerformancesView } from './components/admin/AdminPerformancesView'
 import { TeamLeaderPerformanceView } from './components/team/TeamLeaderPerformanceView';
 import { MyProfileView } from './components/profile/MyProfileView';
 import { LeedoLogo } from './components/common/LeedoLogo';
+import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import type { Notice, InternalEvent, ResourceItem } from './types';
 
 function MainApp() {
@@ -42,6 +43,37 @@ function MainApp() {
     setSuccessToast(msg);
     setTimeout(() => setSuccessToast(null), 3500);
   };
+
+  // Minimal history.pushState / popstate sync for smartphone back button
+  const navigateMenu = useCallback((nextMenu: string) => {
+    setActiveMenu((prev) => {
+      if (prev === nextMenu) return prev;
+      if (typeof window !== 'undefined') {
+        window.history.pushState({ vamosMenu: nextMenu }, '');
+      }
+      return nextMenu;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (!window.history.state || !window.history.state.vamosMenu) {
+      window.history.replaceState({ vamosMenu: 'dashboard' }, '');
+    }
+
+    const handlePopState = (event: PopStateEvent) => {
+      const targetMenu = event.state?.vamosMenu;
+      if (typeof targetMenu === 'string') {
+        setActiveMenu(targetMenu);
+        setSidebarOpen(false);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, []);
 
   if (loading) {
     return (
@@ -90,7 +122,7 @@ function MainApp() {
           if (menu === 'register_performance') {
             setIsRegisterModalOpen(true);
           } else {
-            setActiveMenu(menu);
+            navigateMenu(menu);
           }
         }}
         isOpen={sidebarOpen}
@@ -102,18 +134,18 @@ function MainApp() {
         <Header
           onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
           activeMenu={activeMenu}
-          setActiveMenu={setActiveMenu}
+          setActiveMenu={navigateMenu}
           onSelectNotice={(n) => {
             setSelectedNotice(n);
-            setActiveMenu('notices');
+            navigateMenu('notices');
           }}
           onSelectEvent={(e) => {
             setSelectedEvent(e);
-            setActiveMenu('events');
+            navigateMenu('events');
           }}
           onSelectResource={(r) => {
             setSelectedResource(r);
-            setActiveMenu('resources');
+            navigateMenu('resources');
           }}
         />
 
@@ -121,14 +153,14 @@ function MainApp() {
           {activeMenu === 'dashboard' && (
             <EmployeeDashboard
               onOpenRegister={() => setIsRegisterModalOpen(true)}
-              onNavigate={(m) => setActiveMenu(m)}
+              onNavigate={navigateMenu}
               onSelectNotice={(n) => {
                 setSelectedNotice(n);
-                setActiveMenu('notices');
+                navigateMenu('notices');
               }}
               onSelectEvent={(e) => {
                 setSelectedEvent(e);
-                setActiveMenu('events');
+                navigateMenu('events');
               }}
             />
           )}
@@ -188,7 +220,7 @@ function MainApp() {
           {/* Admin Exclusive Views (Accessible by Admins and Executives: 대표, 이사, 본부장) */}
           {activeMenu === 'admin_dashboard' && (
             <AdminDashboard
-              onNavigate={(m) => setActiveMenu(m)}
+              onNavigate={navigateMenu}
               onOpenRegister={() => setIsRegisterModalOpen(true)}
             />
           )}
@@ -239,6 +271,7 @@ export default function App() {
   return (
     <AuthProvider>
       <MainApp />
+      <OfflineIndicator />
     </AuthProvider>
   );
 }

@@ -132,6 +132,11 @@ export const PerformanceRegisterModal: React.FC<PerformanceRegisterModalProps> =
 
   const handleFinalSubmit = async () => {
     if (!profile) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setError('인터넷 연결이 끊겨 실적을 등록할 수 없습니다. 연결 상태를 확인한 후 다시 시도해 주세요.');
+      setShowConfirm(false);
+      return;
+    }
     setSubmitting(true);
     setError(null);
 

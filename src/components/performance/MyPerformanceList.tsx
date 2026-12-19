@@ -140,6 +140,10 @@ export const MyPerformanceList: React.FC<MyPerformanceListProps> = ({ onOpenRegi
 
   const handleCancelPerformance = async () => {
     if (!recordToCancel || !profile) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setCancelError('인터넷 연결이 끊겨 취소 처리를 할 수 없습니다. 연결 상태를 확인한 후 다시 시도해 주세요.');
+      return;
+    }
     if (!cancelReason.trim()) {
       setCancelError('계약 취소 사유를 입력해 주세요.');
       return;

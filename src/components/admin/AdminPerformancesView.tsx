@@ -45,6 +45,8 @@ import {
   Tooltip,
   Legend,
 } from 'recharts';
+import { doc, updateDoc, setDoc, deleteField, type FieldValue } from 'firebase/firestore';
+import { db } from '../../lib/firebase';
 import { useAuth } from '../../context/AuthContext';
 import {
   getAllPerformances,
@@ -204,6 +206,10 @@ export const AdminPerformancesView: React.FC<AdminPerformancesViewProps> = ({
 
   const handleSaveEdit = async () => {
     if (!recordToEdit || !profile) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setEditError('인터넷 연결이 끊겨 실적을 수정할 수 없습니다. 연결 상태를 확인한 후 다시 시도해 주세요.');
+      return;
+    }
     if (!editFormData.date || !editFormData.siteName) {
       setEditError('발생일자와 분양 현장명은 필수 항목입니다.');
       return;
@@ -211,31 +217,65 @@ export const AdminPerformancesView: React.FC<AdminPerformancesViewProps> = ({
     setEditingRecord(true);
     setEditError(null);
     try {
-      await updatePerformanceRecord(
-        recordToEdit.id,
-        {
-          date: editFormData.date,
-          yearMonth: editFormData.date.substring(0, 7),
-          siteName: editFormData.siteName,
-          team: editFormData.team,
-          type: editFormData.type,
-          contractIdentifier: editFormData.type === 'contract' ? editFormData.contractIdentifier : undefined,
-          contractCount: editFormData.type === 'contract' ? Number(editFormData.contractCount) || 1 : undefined,
-          visitorCount: editFormData.type === 'visitor' ? Number(editFormData.visitorCount) || 1 : undefined,
-          visitorType: editFormData.type === 'visitor' ? editFormData.visitorType : undefined,
-          funnelSource: editFormData.type === 'visitor' ? editFormData.funnelSource : undefined,
-          status: editFormData.status,
-          memo: editFormData.memo,
-        },
-        { uid: profile.uid, name: profile.name },
-        '관리자 전표 직접 수정'
-      );
+      const updatedAt = new Date().toISOString();
+      const updatePayload: Record<string, string | number | FieldValue> = {
+        date: editFormData.date,
+        yearMonth: editFormData.date.substring(0, 7),
+        siteName: editFormData.siteName,
+        team: editFormData.team || '',
+        type: editFormData.type,
+        status: editFormData.status,
+        memo: editFormData.memo ?? '',
+        updatedAt,
+      };
+
+      if (editFormData.type === 'contract') {
+        updatePayload.contractIdentifier = editFormData.contractIdentifier ?? '';
+        updatePayload.contractCount = Number(editFormData.contractCount) || 1;
+        updatePayload.visitorCount = deleteField();
+        updatePayload.visitorType = deleteField();
+        updatePayload.funnelSource = deleteField();
+      } else {
+        updatePayload.visitorCount = Number(editFormData.visitorCount) || 1;
+        updatePayload.visitorType = editFormData.visitorType || 'new';
+        updatePayload.funnelSource = editFormData.funnelSource ?? '';
+        updatePayload.contractIdentifier = deleteField();
+        updatePayload.contractCount = deleteField();
+      }
+
+      // 1. Update Firestore FIRST with deleteField() for opposite-type fields and zero undefined values
+      await updateDoc(doc(db, 'performances', recordToEdit.id), updatePayload);
+
+      // 2. Record audit log after primary update succeeds (never trigger false failure if only audit log fails)
+      try {
+        const logId = `log_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        const auditLog: PerformanceAuditLog = {
+          id: logId,
+          performanceId: recordToEdit.id,
+          action: editFormData.status === 'cancelled' ? 'cancel' : 'update',
+          performedBy: profile.uid,
+          performedByName: profile.name,
+          details:
+            editFormData.status === 'cancelled'
+              ? `[실적 취소] ${recordToEdit.siteName || ''} (${recordToEdit.contractIdentifier || ''}) - 사유: 관리자 전표 직접 수정`
+              : `[실적 수정] ${recordToEdit.siteName || ''} 내용 변경`,
+          timestamp: updatedAt,
+        };
+        await setDoc(doc(db, 'performance_audit_logs', logId), auditLog);
+      } catch (logErr) {
+        console.warn('Firestore edit audit log save failed:', logErr);
+      }
+
+      // 3. Reload authoritative Firestore snapshot into state & localStorage cache (no deleteField sentinels in cache)
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('leedo_performances_updated'));
+      }
       setRecordToEdit(null);
       await loadAllData();
       showToast('실적 전표가 성공적으로 수정되었습니다.');
     } catch (err) {
       console.error(err);
-      setEditError('실적 수정 중 오류가 발생했습니다.');
+      setEditError('실적 수정 중 오류가 발생했습니다. 네트워크 연결과 입력 내용을 확인한 후 다시 시도해 주세요.');
     } finally {
       setEditingRecord(false);
     }
@@ -243,6 +283,10 @@ export const AdminPerformancesView: React.FC<AdminPerformancesViewProps> = ({
 
   const handleDeleteRecordConfirm = async () => {
     if (!recordToDelete || !profile) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      showToast('인터넷 연결이 끊겨 실적을 삭제할 수 없습니다. 연결 상태를 확인해 주세요.');
+      return;
+    }
     setDeletingRecord(true);
     try {
       await deletePerformanceRecord(recordToDelete.id, { uid: profile.uid, name: profile.name });
@@ -517,6 +561,10 @@ export const AdminPerformancesView: React.FC<AdminPerformancesViewProps> = ({
   // Handle Cancel Submission
   const handleConfirmCancel = async () => {
     if (!recordToCancel || !profile) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setCancelError('인터넷 연결이 끊겨 취소 처리를 할 수 없습니다. 연결 상태를 확인한 후 다시 시도해 주세요.');
+      return;
+    }
     if (!cancelReason.trim()) {
       setCancelError('계약 취소 사유를 반드시 입력해 주세요.');
       return;
