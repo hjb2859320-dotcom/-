@@ -187,7 +187,7 @@ export const PerformanceRegisterModal: React.FC<PerformanceRegisterModalProps> =
             <div>
               <h3 className="font-bold text-xs sm:text-sm">신규 실적 등록</h3>
               <p className="text-[10px] sm:text-[11px] text-slate-400">
-                (주)이도 부동산 분양대행 실적 전산 입력
+                VAMOS 부동산 분양대행 실적 전산 입력
               </p>
             </div>
           </div>

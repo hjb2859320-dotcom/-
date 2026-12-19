@@ -172,7 +172,7 @@ export const MyPerformanceList: React.FC<MyPerformanceListProps> = ({ onOpenRegi
   const handleExportCsv = () => {
     exportPerformancesToCsv(
       filteredRecords,
-      `LEEDO_내실적목록_${profile?.name}_${new Date().toISOString().split('T')[0]}.csv`
+      `VAMOS_내실적목록_${profile?.name}_${new Date().toISOString().split('T')[0]}.csv`
     );
   };
 

@@ -159,7 +159,7 @@ export const AdminProjectManagement: React.FC = () => {
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            이도가 수주하여 대행하는 아파트, 오피스텔, 상가 분양 현장을 등록하고 관리합니다.
+            VAMOS가 수주하여 대행하는 아파트, 오피스텔, 상가 분양 현장을 등록하고 관리합니다.
           </p>
         </div>
 

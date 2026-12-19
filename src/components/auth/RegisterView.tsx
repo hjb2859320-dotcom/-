@@ -296,7 +296,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({ onBackToLogin }) => 
                 className="mt-0.5 h-4 w-4 rounded border-slate-600 bg-slate-800 text-blue-600 focus:ring-blue-500 cursor-pointer"
               />
               <span className="leading-relaxed text-[11px] text-slate-300">
-                [필수] (주)이도 사내 인트라넷 이용을 위한 직원 식별정보(성명, 연락처, 소속 팀, 분양현장 등) 수집 및 이용에 동의합니다.
+                [필수] VAMOS 사내 인트라넷 이용을 위한 직원 식별정보(성명, 연락처, 소속 팀, 분양현장 등) 수집 및 이용에 동의합니다.
               </span>
             </label>
           </div>

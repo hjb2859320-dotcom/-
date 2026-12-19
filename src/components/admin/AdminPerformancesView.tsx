@@ -567,7 +567,7 @@ export const AdminPerformancesView: React.FC<AdminPerformancesViewProps> = ({
         : `${selectedYear}년_${selectedMonth}월`;
     exportPerformancesToCsv(
       filteredPerformances,
-      `LEEDO_회사전체_실적총람_${periodLabel}_${new Date().toISOString().split('T')[0]}.csv`
+      `VAMOS_회사전체_실적총람_${periodLabel}_${new Date().toISOString().split('T')[0]}.csv`
     );
   };
 

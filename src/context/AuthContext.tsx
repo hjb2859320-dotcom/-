@@ -153,7 +153,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     data: Omit<UserProfile, 'uid' | 'role' | 'status' | 'createdAt'>
   ): Promise<{ loginId: string; loginPassword: string }> => {
     const randNum = Math.floor(1000 + Math.random() * 9000);
-    const loginId = data.loginId || `leedo_${randNum}`;
+    const loginId = data.loginId || `vamos_${randNum}`;
     const passDigits = Math.floor(1000 + Math.random() * 9000);
     const loginPassword = data.loginPassword || `ld${passDigits}`;
 
@@ -165,7 +165,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       uid,
       loginId,
       loginPassword,
-      employeeNumber: data.employeeNumber || `LD-${new Date().getFullYear()}-${randNum}`,
+      employeeNumber: data.employeeNumber || `VM-${new Date().getFullYear()}-${randNum}`,
       email: data.email || `${loginId}@leedo.co.kr`,
       role: isExec ? 'admin' : 'employee',
       status: 'pending', // Awaiting admin approval

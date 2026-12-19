@@ -984,9 +984,9 @@ export const AdminEmployeeManagement: React.FC = () => {
                   배포용 안내 메시지 전문
                 </label>
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-mono text-slate-800 whitespace-pre-wrap leading-relaxed">
-{`[주식회사 이도 사내망 접속 안내]
+{`[VAMOS 사내망 접속 안내]
 안녕하세요, ${distributionModal.user.name}님.
-(주)이도 사내 실적관리 인트라넷 계정이 승인 발급되었습니다.
+VAMOS 사내 실적관리 인트라넷 계정이 승인 발급되었습니다.
 
 • 접속 아이디: ${distributionModal.loginId}
 • 비밀번호: ${distributionModal.loginPassword}
@@ -1006,7 +1006,7 @@ export const AdminEmployeeManagement: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => {
-                    const text = `[주식회사 이도 사내망 접속 안내]\n안녕하세요, ${distributionModal.user.name}님.\n(주)이도 사내 실적관리 인트라넷 계정이 승인 발급되었습니다.\n\n• 접속 아이디: ${distributionModal.loginId}\n• 비밀번호: ${distributionModal.loginPassword}\n\n* 로그인 페이지에서 아이디와 비밀번호로 접속하여 주시기 바랍니다.`;
+                    const text = `[VAMOS 사내망 접속 안내]\n안녕하세요, ${distributionModal.user.name}님.\nVAMOS 사내 실적관리 인트라넷 계정이 승인 발급되었습니다.\n\n• 접속 아이디: ${distributionModal.loginId}\n• 비밀번호: ${distributionModal.loginPassword}\n\n* 로그인 페이지에서 아이디와 비밀번호로 접속하여 주시기 바랍니다.`;
                     copyToClipboard(text, '안내 메시지가 클립보드에 복사되었습니다.');
                   }}
                   className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-amber-500 py-2.5 text-xs font-bold text-slate-950 shadow-md hover:bg-amber-400 cursor-pointer"

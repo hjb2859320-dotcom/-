@@ -125,7 +125,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span className="text-slate-300">{profile?.name}</span>
           </div>
           <div className="mt-1 flex items-center justify-between text-[10px] text-slate-400">
-            <span>아이디: {profile?.loginId || 'leedo'}</span>
+            <span>아이디: {profile?.loginId || 'vamos'}</span>
             <span className="text-emerald-400 font-semibold">정규 승인</span>
           </div>
         </div>
@@ -297,7 +297,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           <div className="flex items-center justify-between font-medium">
-            <span className="text-[10px]">LEEDO Intranet v2.5</span>
+            <span className="text-[10px]">VAMOS Intranet v2.5</span>
             <span className="inline-flex items-center gap-1 text-emerald-400 text-[10px]">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
               전산 정상 가동

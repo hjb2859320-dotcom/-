@@ -95,7 +95,7 @@ export const MyProfileView: React.FC = () => {
       <div className="pb-2 border-b border-slate-200">
         <h2 className="text-xl font-bold text-slate-900">내 정보 및 사원 인증</h2>
         <p className="text-xs text-slate-500 mt-0.5">
-          (주)이도 사내 인트라넷 인사 정보 및 계정 보안 설정을 확인합니다.
+          VAMOS 사내 인트라넷 인사 정보 및 계정 보안 설정을 확인합니다.
         </p>
       </div>
 
@@ -109,7 +109,7 @@ export const MyProfileView: React.FC = () => {
               <div className="flex items-center gap-2">
                 <LeedoLogo size="sm" showText={false} />
                 <span className="font-extrabold text-xs tracking-wider text-amber-400">
-                  LEEDO IDENTIFICATION
+                  VAMOS IDENTIFICATION
                 </span>
               </div>
               <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">

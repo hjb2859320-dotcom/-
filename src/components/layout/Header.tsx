@@ -250,8 +250,7 @@ export const Header: React.FC<HeaderProps> = ({
         <div className="flex items-center gap-2 shrink-0">
           <LeedoLogo size="sm" showText={false} />
           <div className="flex items-baseline gap-1 select-none">
-            <span className="font-black text-sm sm:text-base text-slate-900 tracking-tight">이도</span>
-            <span className="font-black text-xs sm:text-xs text-amber-500 tracking-wider">LEEDO</span>
+            <span className="font-black text-sm sm:text-base text-slate-900 tracking-wider">VAMOS</span>
             <span className="hidden md:inline text-xs text-slate-400 font-medium ml-1.5">
               | 업무포털
             </span>
@@ -271,7 +270,7 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Role & Position Badge (hidden on small mobile, visible sm+) */}
         <div className="hidden sm:flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700">
           <span className="h-2 w-2 rounded-full bg-emerald-500"></span>
-          <span>{profile?.team || '이도'}</span>
+          <span>{profile?.team || 'VAMOS'}</span>
           <span className="text-slate-300">·</span>
           <span className="font-bold text-amber-700">{profile?.position || '직원'}</span>
           {isExecutive && (
@@ -462,7 +461,7 @@ export const Header: React.FC<HeaderProps> = ({
                             )}
 
                             <div className="mt-1.5 flex items-center justify-between text-[10px] text-slate-400">
-                              <span>작성: {n.authorName || '이도'}</span>
+                              <span>작성: {n.authorName || 'VAMOS'}</span>
                               <span className="flex items-center gap-0.5 text-blue-600 font-semibold group-hover:translate-x-0.5 transition-transform">
                                 <span>상세보기</span>
                                 <ChevronRight className="h-3 w-3" />

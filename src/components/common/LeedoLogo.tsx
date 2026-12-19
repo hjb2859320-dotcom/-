@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { LEEDO_LOGO_BASE64, LEEDO_LOGO_FALLBACK } from '../../constants/logo';
+import React from 'react';
+
+const VAMOS_LOGO_SRC = '/assets/aistudio/KakaoTalk_20261218_121706849_01_921b3340.png';
 
 interface LeedoLogoProps {
   className?: string;
@@ -14,8 +15,6 @@ export const LeedoLogo: React.FC<LeedoLogoProps> = ({
   showText = true,
   lightText = true,
 }) => {
-  const [imgSrc, setImgSrc] = useState<string>(LEEDO_LOGO_BASE64);
-
   const dimensions = {
     sm: 'h-8 w-8',
     md: 'h-9 w-9',
@@ -31,48 +30,38 @@ export const LeedoLogo: React.FC<LeedoLogoProps> = ({
   }[size];
 
   const textSizes = {
-    sm: { kr: 'text-sm', en: 'text-[11px]' },
-    md: { kr: 'text-base', en: 'text-xs' },
-    lg: { kr: 'text-2xl', en: 'text-base' },
-    xl: { kr: 'text-3xl', en: 'text-lg' },
+    sm: { en: 'text-sm' },
+    md: { en: 'text-base' },
+    lg: { en: 'text-2xl' },
+    xl: { en: 'text-3xl' },
   }[size];
 
   return (
     <div className={`flex items-center gap-2.5 ${className}`}>
-      {/* Golden Architectural LD Emblem */}
+      {/* Official VAMOS Emblem */}
       <div
-        className={`relative ${dimensions} ${rounded} shrink-0 bg-[#161f2c] shadow-md ring-1 ring-amber-400/35 flex items-center justify-center overflow-hidden aspect-square`}
+        className={`relative ${dimensions} ${rounded} shrink-0 bg-[#161f2c] shadow-md ring-1 ring-amber-400/35 flex items-center justify-center overflow-hidden aspect-square p-0.5`}
       >
         <img
-          src={imgSrc}
-          alt="LEEDO"
+          src={VAMOS_LOGO_SRC}
+          alt="VAMOS"
           loading="eager"
           decoding="async"
-          onError={() => {
-            if (imgSrc !== LEEDO_LOGO_FALLBACK) {
-              setImgSrc(LEEDO_LOGO_FALLBACK);
-            }
-          }}
-          className="h-full w-full object-cover select-none pointer-events-none"
+          className="h-full w-full object-contain select-none pointer-events-none"
         />
       </div>
 
       {showText && (
         <div className="flex flex-col leading-tight select-none">
-          <div className="flex items-center gap-1.5">
-            <span
-              className={`font-black tracking-tight ${textSizes.kr} ${
-                lightText ? 'text-white' : 'text-slate-900'
-              }`}
-            >
-              이도
-            </span>
-            <span className={`font-black tracking-wider text-amber-400 ${textSizes.en}`}>
-              LEEDO
-            </span>
-          </div>
+          <span
+            className={`font-black tracking-wider ${textSizes.en} ${
+              lightText ? 'text-white' : 'text-slate-900'
+            }`}
+          >
+            VAMOS
+          </span>
           <span className="text-[10px] font-medium text-slate-400 tracking-tight">
-            이도 업무포털
+            VAMOS 업무포털
           </span>
         </div>
       )}

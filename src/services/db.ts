@@ -392,7 +392,7 @@ export async function getAllUsers(): Promise<UserProfile[]> {
  */
 export function generateUniqueCredentials(name: string): { loginId: string; loginPassword: string } {
   const randNum = Math.floor(1000 + Math.random() * 9000);
-  const loginId = `leedo_${randNum}`;
+  const loginId = `vamos_${randNum}`;
   const passDigits = Math.floor(1000 + Math.random() * 9000);
   const loginPassword = `ld${passDigits}`;
   return { loginId, loginPassword };
@@ -486,7 +486,7 @@ export async function registerEmployeeApplication(data: {
     name: data.name.trim(),
     loginId: creds.loginId,
     loginPassword: creds.loginPassword,
-    employeeNumber: `LD-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
+    employeeNumber: `VM-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
     team: data.team,
     department: data.team,
     assignedSite: data.assignedSite || '',
@@ -925,7 +925,7 @@ export const DEFAULT_RESOURCES: ResourceItem[] = [
     title: '부동산 공급계약서 및 옵션(발코니확장/에어컨) 계약 체결 서식',
     category: '계약서 양식',
     description: '본사 표준 분양공급 계약서 양식 및 추가 선택품목 계약서 서식 파일입니다. 계약자 인감증명서 첨부 확인 요망.',
-    fileName: 'LEEDO_표준공급계약서_서식.hwp',
+    fileName: 'VAMOS_표준공급계약서_서식.hwp',
     fileSize: '1.8 MB',
     authorId: 'super-admin-root',
     authorName: '관리자',
@@ -1187,7 +1187,7 @@ export const DEFAULT_EVENTS: InternalEvent[] = [
     status: 'ongoing',
     howToParticipate: '실적 등록 시 해당 현장 계약 건 자동 집계 및 관리자 최종 확인',
     authorId: 'super-admin-root',
-    authorName: '이도 경영관리팀',
+    authorName: 'VAMOS 경영관리팀',
     createdAt: new Date().toISOString(),
   },
   {
@@ -1474,7 +1474,7 @@ export function markAllNotificationsAsRead(userId: string, notificationIds: stri
  * ------------------------------------------------------------- */
 export function exportPerformancesToCsv(
   records: PerformanceRecord[],
-  filename = 'LEEDO_실적목록.csv'
+  filename = 'VAMOS_실적목록.csv'
 ) {
   const headers = [
     '등록ID',

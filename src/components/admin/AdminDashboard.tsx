@@ -93,7 +93,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const handleExportAll = () => {
     exportPerformancesToCsv(
       performances,
-      `LEEDO_전체직원_실적총람_${new Date().toISOString().split('T')[0]}.csv`
+      `VAMOS_전체직원_실적총람_${new Date().toISOString().split('T')[0]}.csv`
     );
   };
 
@@ -112,7 +112,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
             </span>
           </div>
           <h1 className="mt-2 text-lg font-bold tracking-tight sm:text-2xl keep-all">
-            (주)이도 회사 전체 통합 분양 실적 및 직원 관리 센터
+            VAMOS 회사 전체 통합 분양 실적 및 직원 관리 센터
           </h1>
           <p className="mt-1 text-xs text-slate-300 keep-all">
             직원 등록 승인, 현장별 계약 통계, 부정/중복 등록 모니터링 및 엑셀 정산 데이터를 관리합니다.

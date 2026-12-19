@@ -51,7 +51,7 @@ function MainApp() {
             <LeedoLogo size="lg" showText={false} />
           </div>
           <div className="font-bold text-sm text-slate-200">
-            (주)이도 사내 실적관리 시스템 로딩 중...
+            VAMOS 업무포털 로딩 중...
           </div>
           <div className="text-xs text-slate-500">보안 세션 및 권한을 확인하고 있습니다.</div>
         </div>

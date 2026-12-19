@@ -65,12 +65,11 @@ export const LoginView: React.FC<LoginViewProps> = ({ onGoToRegister }) => {
           {/* Logo & Headline */}
           <div className="flex flex-col items-center text-center">
             <LeedoLogo size="xl" showText={false} />
-            <div className="mt-4 flex items-center justify-center gap-1.5">
-              <span className="text-2xl font-bold text-white tracking-tight">이도</span>
-              <span className="text-2xl font-black text-amber-400 tracking-wider">LEEDO</span>
+            <div className="mt-4 flex items-center justify-center">
+              <span className="text-2xl font-black text-amber-400 tracking-wider">VAMOS</span>
             </div>
             <p className="mt-1 text-xs font-semibold text-slate-400">
-              이도 업무포털 - 임직원 전용 실적관리 시스템
+              VAMOS 업무포털 - 임직원 전용 실적관리 시스템
             </p>
           </div>
 
@@ -78,7 +77,7 @@ export const LoginView: React.FC<LoginViewProps> = ({ onGoToRegister }) => {
           <div className="mt-6 flex items-start gap-2.5 rounded-xl border border-blue-500/30 bg-blue-950/40 p-3 text-xs text-blue-200">
             <ShieldCheck className="h-4 w-4 shrink-0 text-blue-400 mt-0.5" />
             <p className="leading-relaxed">
-              본 시스템은 이도 소속 임직원 전용 인트라넷입니다. 관리자 승인을 받은 발급 계정으로 로그인해 주세요.
+              본 시스템은 VAMOS 소속 임직원 전용 인트라넷입니다. 관리자 승인을 받은 발급 계정으로 로그인해 주세요.
             </p>
           </div>
 
@@ -172,9 +171,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ onGoToRegister }) => {
             </button>
           </div>
 
-          {/* Footer note: strictly '주식회사 이도' */}
+          {/* Footer note: strictly 'VAMOS' */}
           <div className="mt-7 text-center text-xs font-semibold text-slate-500 tracking-wider">
-            주식회사 이도
+            VAMOS
           </div>
         </div>
       </div>

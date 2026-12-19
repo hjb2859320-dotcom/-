@@ -90,7 +90,7 @@ export const AdminTeamManagement: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold text-slate-900">사내 팀(조직) 관리</h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            이도의 소속 팀 체계를 추가, 수정, 삭제하여 조직 구조를 유연하게 관리합니다.
+            VAMOS의 소속 팀 체계를 추가, 수정, 삭제하여 조직 구조를 유연하게 관리합니다.
           </p>
         </div>
 

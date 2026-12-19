@@ -111,13 +111,13 @@ export const OrganizationChartView: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-xl font-bold text-slate-900">이도(LEEDO) 사내 조직도</h2>
+            <h2 className="text-xl font-bold text-slate-900">VAMOS 사내 조직도</h2>
             <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
               실시간 정규 승인 인원 {users.length}명
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            이도 소속 임직원의 소속 팀, 직급 및 사내 연락처를 한눈에 확인합니다.
+            VAMOS 소속 임직원의 소속 팀, 직급 및 사내 연락처를 한눈에 확인합니다.
           </p>
         </div>
 

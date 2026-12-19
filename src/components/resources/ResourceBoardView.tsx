@@ -445,7 +445,7 @@ export const ResourceBoardView: React.FC<ResourceBoardViewProps> = ({
   // Fallback download for legacy item without attachments
   const handleDownloadLegacy = async (item: ResourceItem) => {
     await incrementResourceDownload(item.id);
-    const dummyContent = `이도(LEEDO) 사내 업무 자료: ${item.title}\n분류: ${item.category}\n작성자: ${item.authorName} (${item.authorTeam} ${item.authorPosition})\n등록일: ${new Date(item.createdAt).toLocaleDateString('ko-KR')}\n\n[상세 내용]\n${item.description}`;
+    const dummyContent = `VAMOS 사내 업무 자료: ${item.title}\n분류: ${item.category}\n작성자: ${item.authorName} (${item.authorTeam} ${item.authorPosition})\n등록일: ${new Date(item.createdAt).toLocaleDateString('ko-KR')}\n\n[상세 내용]\n${item.description}`;
     const blob = new Blob([dummyContent], { type: 'text/plain;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

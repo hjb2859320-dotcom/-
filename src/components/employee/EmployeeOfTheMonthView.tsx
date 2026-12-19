@@ -189,9 +189,9 @@ export const EmployeeOfTheMonthView: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-xl font-bold text-slate-900">이도 명예의 전당 (이달의 우수직원)</h2>
+            <h2 className="text-xl font-bold text-slate-900">VAMOS 명예의 전당 (이달의 우수직원)</h2>
             <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
-              LEEDO Star Employee
+              VAMOS Star Employee
             </span>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
