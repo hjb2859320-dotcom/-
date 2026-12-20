@@ -26,6 +26,10 @@ export const EventListView: React.FC<EventListViewProps> = ({
   const { profile, isAdmin } = useAuth();
   const [events, setEvents] = useState<InternalEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
 
   // Modals
   const [activeEvent, setActiveEvent] = useState<InternalEvent | null>(initialEvent || null);
@@ -65,6 +69,8 @@ export const EventListView: React.FC<EventListViewProps> = ({
   const handleOpenCreateModal = () => {
     const today = new Date().toISOString().split('T')[0];
     const nextMonth = new Date(Date.now() + 86400000 * 30).toISOString().split('T')[0];
+    setModalError(null);
+    setActionError(null);
     setEditFormData({
       id: `event_${Date.now()}`,
       title: '',
@@ -78,14 +84,24 @@ export const EventListView: React.FC<EventListViewProps> = ({
   };
 
   const handleOpenEditModal = (event: InternalEvent) => {
+    setModalError(null);
+    setActionError(null);
     setEditFormData(event);
     setIsEditing(true);
   };
 
   const handleSaveEvent = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!profile || !editFormData.title?.trim()) return;
+    if (!profile || !editFormData.title?.trim() || saving) return;
 
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setModalError('인터넷 연결이 끊겨 이벤트를 저장할 수 없습니다. 연결 상태를 확인한 후 다시 시도해 주세요.');
+      return;
+    }
+
+    setSaving(true);
+    setModalError(null);
+    setActionError(null);
     try {
       const eventToSave: InternalEvent = {
         id: editFormData.id || `event_${Date.now()}`,
@@ -105,10 +121,22 @@ export const EventListView: React.FC<EventListViewProps> = ({
       await loadEvents();
     } catch (err) {
       console.error(err);
+      setModalError('이벤트를 서버에 저장하지 못했습니다. 인터넷 연결 상태와 권한을 확인한 후 다시 시도해 주세요.');
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDeleteEvent = async (id: string) => {
+    if (deletingId) return;
+
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setActionError('인터넷 연결이 끊겨 이벤트를 삭제할 수 없습니다. 연결 상태를 확인한 후 다시 시도해 주세요.');
+      return;
+    }
+
+    setDeletingId(id);
+    setActionError(null);
     try {
       await deleteEvent(id);
       if (activeEvent?.id === id) {
@@ -117,6 +145,9 @@ export const EventListView: React.FC<EventListViewProps> = ({
       await loadEvents();
     } catch (err) {
       console.error(err);
+      setActionError('이벤트를 서버에서 삭제하지 못했습니다. 인터넷 연결 상태와 권한을 확인한 후 다시 시도해 주세요.');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -149,6 +180,23 @@ export const EventListView: React.FC<EventListViewProps> = ({
           </button>
         )}
       </div>
+
+      {actionError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700"
+        >
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="text-rose-500 hover:text-rose-700 cursor-pointer"
+            aria-label="오류 안내 닫기"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {/* Events Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -192,7 +240,8 @@ export const EventListView: React.FC<EventListViewProps> = ({
                         </button>
                         <button
                           onClick={() => handleDeleteEvent(ev.id)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                          disabled={deletingId === ev.id}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -381,19 +430,30 @@ export const EventListView: React.FC<EventListViewProps> = ({
                 />
               </div>
 
+              {modalError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700"
+                >
+                  {modalError}
+                </div>
+              )}
+
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setIsEditing(false)}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+                  disabled={saving}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 disabled:opacity-50"
                 >
                   취소
                 </button>
                 <button
                   type="submit"
-                  className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white shadow-md hover:bg-blue-500"
+                  disabled={saving}
+                  className="rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white shadow-md hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  이벤트 등록
+                  {saving ? '저장 중...' : '이벤트 등록'}
                 </button>
               </div>
             </form>

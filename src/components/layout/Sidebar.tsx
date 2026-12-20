@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { LeedoLogo } from '../common/LeedoLogo';
-import { PWAInstallButton } from '../pwa/PWAInstallButton';
 
 interface SidebarProps {
   activeMenu: string;
@@ -296,8 +295,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span>로그아웃</span>
             </button>
           </div>
-
-          <PWAInstallButton variant="sidebar" />
 
           <div className="flex items-center justify-between font-medium">
             <span className="text-[10px]">VAMOS Intranet v2.5</span>

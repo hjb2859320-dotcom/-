@@ -1220,30 +1220,24 @@ export async function getEvents(): Promise<InternalEvent[]> {
   try {
     const q = query(collection(db, 'events'), orderBy('startDate', 'desc'));
     const snap = await getDocs(q);
-    if (!snap.empty) {
-      const data = snap.docs.map((d) => d.data() as InternalEvent);
-      setLocalCache('events', data);
-      return data;
-    }
+    const data = snap.docs.map((d) => d.data() as InternalEvent);
+    setLocalCache('events', data);
+    return data;
   } catch (err) {
     console.warn('Firestore getEvents fallback to local:', err);
+    return getLocalCache<InternalEvent[]>('events', []);
   }
-  return getLocalCache('events', DEFAULT_EVENTS);
 }
 
 export async function saveEvent(event: InternalEvent): Promise<void> {
-  const current = getLocalCache('events', DEFAULT_EVENTS);
+  await setDoc(doc(db, 'events', event.id), event);
+
+  const current = getLocalCache<InternalEvent[]>('events', []);
   const exists = current.findIndex((e) => e.id === event.id);
   const updated = exists >= 0
     ? current.map((e) => (e.id === event.id ? event : e))
     : [event, ...current];
   setLocalCache('events', updated);
-
-  try {
-    await setDoc(doc(db, 'events', event.id), event);
-  } catch (err) {
-    console.warn('Firestore saveEvent fallback saved locally:', err);
-  }
 
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('leedo_events_updated'));
@@ -1252,15 +1246,11 @@ export async function saveEvent(event: InternalEvent): Promise<void> {
 }
 
 export async function deleteEvent(id: string): Promise<void> {
-  const current = getLocalCache('events', DEFAULT_EVENTS);
+  await deleteDoc(doc(db, 'events', id));
+
+  const current = getLocalCache<InternalEvent[]>('events', []);
   const updated = current.filter((e) => e.id !== id);
   setLocalCache('events', updated);
-
-  try {
-    await deleteDoc(doc(db, 'events', id));
-  } catch (err) {
-    console.warn('Firestore deleteEvent fallback saved locally:', err);
-  }
 
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('leedo_events_updated'));
@@ -1560,13 +1550,6 @@ export async function seedInitialDataIfEmpty(currentUserUid: string, currentUser
     if (noticesSnap.empty) {
       for (const n of DEFAULT_NOTICES) {
         await setDoc(doc(db, 'notices', n.id), n);
-      }
-    }
-
-    const eventsSnap = await getDocs(collection(db, 'events'));
-    if (eventsSnap.empty) {
-      for (const e of DEFAULT_EVENTS) {
-        await setDoc(doc(db, 'events', e.id), e);
       }
     }
 

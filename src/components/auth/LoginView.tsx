@@ -160,6 +160,9 @@ export const LoginView: React.FC<LoginViewProps> = ({ onGoToRegister }) => {
             </button>
           </form>
 
+          {/* One-touch PWA App Install Button (placed right below login button) */}
+          <PWAInstallButton />
+
           {/* Register Application Button */}
           <div className="mt-5 pt-4 border-t border-slate-700/80">
             <button
@@ -170,7 +173,6 @@ export const LoginView: React.FC<LoginViewProps> = ({ onGoToRegister }) => {
               <span>신규 직원 등록 신청</span>
               <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
             </button>
-            <PWAInstallButton variant="login" />
           </div>
 
           {/* Footer note: strictly 'VAMOS' */}
