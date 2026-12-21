@@ -70,6 +70,12 @@ export interface PerformanceRecord {
   cancelledAt?: string;
   cancelledBy?: string;
   memo?: string;
+  // CRM linkage (optional, preserves full compatibility with existing records)
+  source?: 'manual' | 'crm_auto';
+  customerId?: string;
+  visitId?: string;
+  siteId?: string;
+  isTestData?: boolean;
   createdAt: string;
   updatedAt?: string;
 }
@@ -81,6 +87,7 @@ export interface PerformanceAuditLog {
   performedBy: string;
   performedByName: string;
   details: string;
+  isTestData?: boolean;
   timestamp: string;
 }
 
@@ -214,3 +221,114 @@ export interface AppNotification {
   isImportant?: boolean;
   itemData?: Notice | ResourceItem | InternalEvent | EmployeeOfTheMonth;
 }
+
+// -------------------------------------------------------------
+// CRM (고객관리)
+// -------------------------------------------------------------
+export type CustomerStatus =
+  | '상담완료'
+  | '계약완료'
+  | '신규'
+  | '상담 중'
+  | '방문 예정'
+  | '방문 완료'
+  | '관심 높음'
+  | '보류'
+  | '계약 완료'
+  | '이탈';
+
+export type CustomerContractStage =
+  | '상담 전'
+  | '상담 진행'
+  | '계약 협의'
+  | '계약 완료'
+  | '계약 취소';
+
+export type CustomerVisitType = '최초 방문' | '재방문' | '사전 예약 방문' | '워크인';
+export type CustomerVisitResult = '관심 높음' | '추가 상담 필요' | '계약 협의' | '보류' | '기타';
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string;
+  phoneNormalized: string;
+  phoneMasked: string;
+  employeeId: string;
+  employeeName: string;
+  employeeNumber: string;
+  teamName: string;
+  teamId?: string;
+  siteId: string;
+  siteName: string;
+  customerCategory: string;
+  interestSites: string[];
+  interestType: string;
+  consultationSummary: string;
+  funnelSource: string;
+  status: CustomerStatus;
+  contractStage: CustomerContractStage;
+  memo: string;
+  registeredDate: string; // YYYY-MM-DD
+  lastVisitDate?: string; // YYYY-MM-DD
+  linkedContractPerformanceIds?: string[];
+  isDeleted: boolean;
+  isTestData?: boolean;
+  deletedAt?: string;
+  deletedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  createdByName: string;
+}
+
+export interface CustomerVisit {
+  id: string;
+  customerId: string;
+  siteId: string;
+  siteName: string;
+  visitDateTime: string; // YYYY-MM-DDTHH:mm
+  visitDate: string; // YYYY-MM-DD
+  employeeId: string;
+  employeeName: string;
+  teamName: string;
+  teamId?: string;
+  visitType: CustomerVisitType;
+  consultation: string;
+  result: CustomerVisitResult;
+  memo: string;
+  isFirstVisitForSite: boolean;
+  linkedPerformanceId: string | null;
+  createdAt: string;
+  createdBy: string;
+  createdByName: string;
+  isTestData?: boolean;
+}
+
+export interface CustomerSiteVisit {
+  id: string; // ${customerId}__${siteId}
+  customerId: string;
+  siteId: string;
+  siteName: string;
+  firstVisitId: string;
+  firstVisitDate: string;
+  performanceId: string; // perf_crm_${customerId}_${siteId}
+  employeeId: string;
+  employeeName: string;
+  teamName: string;
+  teamId?: string;
+  isTestData?: boolean;
+  createdAt: string;
+}
+
+export interface CustomerAuditLog {
+  id: string;
+  customerId: string;
+  action: 'create' | 'update' | 'assign' | 'visit' | 'view' | 'contract_link' | 'deactivate';
+  performedBy: string;
+  performedByName: string;
+  performedByTeam: string;
+  details: string;
+  isTestData?: boolean;
+  timestamp: string;
+}
+

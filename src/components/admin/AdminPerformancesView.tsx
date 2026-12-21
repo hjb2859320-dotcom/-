@@ -235,6 +235,14 @@ export const AdminPerformancesView: React.FC<AdminPerformancesViewProps> = ({
         updatePayload.visitorCount = deleteField();
         updatePayload.visitorType = deleteField();
         updatePayload.funnelSource = deleteField();
+        // 내방실적(crm_auto 포함)을 계약실적으로 변경할 때만 CRM 자동 내방 메타데이터를 제거한다.
+        // 기존 계약실적 수정 시에는 연결된 customerId를 건드리지 않는다.
+        if (recordToEdit.type === 'visitor') {
+          updatePayload.source = deleteField();
+          updatePayload.customerId = deleteField();
+          updatePayload.visitId = deleteField();
+          updatePayload.siteId = deleteField();
+        }
       } else {
         updatePayload.visitorCount = Number(editFormData.visitorCount) || 1;
         updatePayload.visitorType = editFormData.visitorType || 'new';
@@ -1433,6 +1441,11 @@ export const AdminPerformancesView: React.FC<AdminPerformancesViewProps> = ({
                               {record.visitorType === 'new' ? '신규 내방' : '재방문'}
                               {record.funnelSource && ` (${record.funnelSource})`}
                             </span>
+                            {record.source === 'crm_auto' && (
+                              <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 whitespace-nowrap">
+                                CRM 자동
+                              </span>
+                            )}
                             {record.memo && (
                               <span className="text-[11px] text-slate-400 truncate max-w-xs">
                                 ({record.memo})
@@ -1984,6 +1997,18 @@ export const AdminPerformancesView: React.FC<AdminPerformancesViewProps> = ({
                 </div>
               </div>
 
+              {recordToEdit.source === 'crm_auto' && editFormData.type === 'contract' && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-[11px] text-amber-900">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                  <div className="space-y-0.5 leading-relaxed">
+                    <div className="font-bold">CRM 자동 생성 내방실적 유형 변경 안내</div>
+                    <p>
+                      계약 실적으로 변경 저장 시 이 실적 전표의 CRM 연동 메타데이터(<code>source</code>, <code>customerId</code>, <code>visitId</code>, <code>siteId</code>)는 제거됩니다. 단, 기존 고객의 방문이력(<code>customer_visits</code>)과 현장 최초방문 기록(<code>customer_site_visits</code>)은 삭제되거나 변경되지 않으며 유지됩니다.
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {/* Contract Specific Fields */}
               {editFormData.type === 'contract' && (
                 <div className="grid grid-cols-2 gap-3 rounded-xl border border-blue-100 bg-blue-50/40 p-3">
@@ -2157,6 +2182,18 @@ export const AdminPerformancesView: React.FC<AdminPerformancesViewProps> = ({
                   </span>
                 </div>
               </div>
+
+              {recordToDelete.source === 'crm_auto' && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-[11px] text-amber-900">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                  <div className="space-y-0.5 leading-relaxed">
+                    <div className="font-bold">CRM 자동 생성 내방실적 삭제 안내</div>
+                    <p>
+                      이 실적 전표를 삭제하더라도 기존 고객의 방문이력(<code>customer_visits</code>)과 현장 최초방문 잠금 기록(<code>customer_site_visits</code>)은 삭제되지 않습니다. 이후 동일 고객이 같은 현장을 다시 방문해도 내방실적은 자동 재생성되지 않습니다.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               <div className="flex gap-2 pt-2">
                 <button

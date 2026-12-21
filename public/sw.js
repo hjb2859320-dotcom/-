@@ -4,7 +4,7 @@
  * - Cleans up old caches cleanly on new deployment
  */
 
-const CACHE_NAME = 'vamos-inside-shell-v1';
+const CACHE_NAME = 'vamos-inside-shell-v2';
 
 const APP_SHELL_URLS = [
   '/',

@@ -190,6 +190,101 @@
         "isPublic": { "type": "boolean", "description": "Public toggle" }
       },
       "required": ["id", "yearMonth", "employeeId", "employeeName", "team", "criteriaCategory", "reason", "isPublic"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "CRM customer profile (virtual test data only until auth/rules hardening)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "phoneNormalized": { "type": "string" },
+        "phoneMasked": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "employeeNumber": { "type": "string" },
+        "teamName": { "type": "string" },
+        "teamId": { "type": "string" },
+        "siteId": { "type": "string" },
+        "siteName": { "type": "string" },
+        "customerCategory": { "type": "string" },
+        "interestSites": { "type": "array" },
+        "interestType": { "type": "string" },
+        "consultationSummary": { "type": "string" },
+        "funnelSource": { "type": "string" },
+        "status": { "type": "string" },
+        "contractStage": { "type": "string" },
+        "memo": { "type": "string" },
+        "registeredDate": { "type": "string" },
+        "lastVisitDate": { "type": "string" },
+        "isDeleted": { "type": "boolean" },
+        "isTestData": { "type": "boolean" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "createdByName": { "type": "string" }
+      },
+      "required": ["id", "name", "phone", "employeeId", "siteId", "siteName", "isDeleted", "createdAt"]
+    },
+    "CustomerVisit": {
+      "title": "CustomerVisit",
+      "description": "Cumulative customer visit history entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerId": { "type": "string" },
+        "siteId": { "type": "string" },
+        "siteName": { "type": "string" },
+        "visitDateTime": { "type": "string" },
+        "visitDate": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "teamName": { "type": "string" },
+        "teamId": { "type": "string" },
+        "visitType": { "type": "string" },
+        "consultation": { "type": "string" },
+        "result": { "type": "string" },
+        "memo": { "type": "string" },
+        "isFirstVisitForSite": { "type": "boolean" },
+        "linkedPerformanceId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "customerId", "siteId", "siteName", "visitDateTime", "employeeId", "isFirstVisitForSite", "createdAt"]
+    },
+    "CustomerSiteVisit": {
+      "title": "CustomerSiteVisit",
+      "description": "Atomic lock document for first visit per customer and site",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerId": { "type": "string" },
+        "siteId": { "type": "string" },
+        "siteName": { "type": "string" },
+        "firstVisitId": { "type": "string" },
+        "firstVisitDate": { "type": "string" },
+        "performanceId": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "teamName": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "customerId", "siteId", "firstVisitId", "performanceId", "createdAt"]
+    },
+    "CustomerAuditLog": {
+      "title": "CustomerAuditLog",
+      "description": "Audit trail for customer changes, assignments, visits, views, and deactivation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerId": { "type": "string" },
+        "action": { "type": "string" },
+        "performedBy": { "type": "string" },
+        "performedByName": { "type": "string" },
+        "performedByTeam": { "type": "string" },
+        "details": { "type": "string" },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["id", "customerId", "action", "performedBy", "details", "timestamp"]
     }
   },
   "firestore": {
@@ -236,6 +331,22 @@
     "/resource_file_chunks/{chunkId}": {
       "schema": "ResourceFileChunk",
       "description": "Resource attachment file binary chunks"
+    },
+    "/customers/{customerId}": {
+      "schema": "Customer",
+      "description": "CRM customer records (virtual test data only until auth/rules hardening is finalized)"
+    },
+    "/customer_visits/{visitId}": {
+      "schema": "CustomerVisit",
+      "description": "Cumulative CRM customer visit logs"
+    },
+    "/customer_site_visits/{siteVisitKey}": {
+      "schema": "CustomerSiteVisit",
+      "description": "Atomic lock records tracking first visit per customer and site"
+    },
+    "/customer_audit_logs/{logId}": {
+      "schema": "CustomerAuditLog",
+      "description": "Audit logs for customer creation, updates, assignment changes, views, and visits"
     }
   }
 }

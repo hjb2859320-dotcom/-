@@ -378,9 +378,16 @@ export const MyPerformanceList: React.FC<MyPerformanceListProps> = ({ onOpenRegi
                           {r.contractIdentifier || '-'}
                         </span>
                       ) : (
-                        <span>
-                          {r.visitorType === 'new' ? '신규 내방' : '재방문'}
-                          {r.funnelSource ? ` (${r.funnelSource})` : ''}
+                        <span className="inline-flex flex-wrap items-center gap-1.5">
+                          <span>
+                            {r.visitorType === 'new' ? '신규 내방' : '재방문'}
+                            {r.funnelSource ? ` (${r.funnelSource})` : ''}
+                          </span>
+                          {r.source === 'crm_auto' && (
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                              CRM 자동
+                            </span>
+                          )}
                         </span>
                       )}
                     </td>
@@ -459,10 +466,17 @@ export const MyPerformanceList: React.FC<MyPerformanceListProps> = ({ onOpenRegi
                   </span>
                 </div>
 
-                <div className="font-bold text-slate-900 text-sm">
-                  {r.type === 'contract'
-                    ? r.contractIdentifier || '동호수 미기재'
-                    : `1팀 내방 (${r.visitorType === 'new' ? '신규' : '재방문'})`}
+                <div className="font-bold text-slate-900 text-sm flex flex-wrap items-center gap-1.5">
+                  <span>
+                    {r.type === 'contract'
+                      ? r.contractIdentifier || '동호수 미기재'
+                      : `1팀 내방 (${r.visitorType === 'new' ? '신규' : '재방문'})`}
+                  </span>
+                  {r.source === 'crm_auto' && (
+                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                      CRM 자동
+                    </span>
+                  )}
                 </div>
 
                 <div className="text-xs text-slate-500">

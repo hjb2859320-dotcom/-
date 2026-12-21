@@ -19,6 +19,7 @@ import {
   Network,
   Crown,
   LogOut,
+  Contact,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { LeedoLogo } from '../common/LeedoLogo';
@@ -42,6 +43,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   const employeeMenuItems = [
     { id: 'dashboard', label: '메인 대시보드', icon: LayoutDashboard },
+    { id: 'customers', label: '고객관리', icon: Contact },
     { id: 'register_performance', label: '실적 등록하기', icon: PlusCircle, highlight: true },
     { id: 'my_performance', label: '내 실적 조회', icon: FileSpreadsheet },
     { id: 'performance_stats', label: '실적 통계 분석', icon: BarChart3 },
@@ -63,6 +65,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'admin_dashboard', label: '관리자 대시보드', icon: ShieldCheck },
     { id: 'admin_employees', label: '직원 등록 및 승인', icon: Users, badge: '승인관리' },
     { id: 'admin_teams', label: '소속 팀(조직) 관리', icon: Layers, highlight: true },
+    { id: 'admin_customers', label: '전체 고객관리', icon: Contact },
     { id: 'admin_performances', label: '전체 실적 및 감사로그', icon: History },
     { id: 'admin_notices', label: '공지사항 관리', icon: Bell },
     { id: 'admin_events', label: '이벤트 관리', icon: CalendarDays },

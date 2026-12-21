@@ -22,6 +22,7 @@ import { AdminProjectManagement } from './components/admin/AdminProjectManagemen
 import { AdminPerformancesView } from './components/admin/AdminPerformancesView';
 import { TeamLeaderPerformanceView } from './components/team/TeamLeaderPerformanceView';
 import { MyProfileView } from './components/profile/MyProfileView';
+import { CustomerManagementView } from './components/crm/CustomerManagementView';
 import { LeedoLogo } from './components/common/LeedoLogo';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import type { Notice, InternalEvent, ResourceItem } from './types';
@@ -165,6 +166,10 @@ function MainApp() {
             />
           )}
 
+          {activeMenu === 'customers' && (
+            <CustomerManagementView mode="portal" />
+          )}
+
           {activeMenu === 'my_performance' && (
             <MyPerformanceList onOpenRegister={() => setIsRegisterModalOpen(true)} />
           )}
@@ -231,6 +236,16 @@ function MainApp() {
 
           {activeMenu === 'admin_teams' && (
             <AdminTeamManagement />
+          )}
+
+          {activeMenu === 'admin_customers' && (
+            isAdmin ? (
+              <CustomerManagementView mode="all" />
+            ) : (
+              <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-center text-xs font-bold text-rose-700">
+                관리자 전용 메뉴입니다. 접근 권한이 없습니다.
+              </div>
+            )
           )}
 
           {activeMenu === 'admin_performances' && (

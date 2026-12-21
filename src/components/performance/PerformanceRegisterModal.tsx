@@ -14,7 +14,15 @@ import {
   checkDuplicateContract,
   getProjectSites,
 } from '../../services/db';
+import {
+  countCrmAutoVisitorsBySiteAndDate,
+  getCustomersByScope,
+  linkContractPerformanceToCustomer,
+  resolveViewerScope,
+  type CrmAutoVisitorCheckResult,
+} from '../../services/crm';
 import type {
+  Customer,
   PerformanceRecord,
   PerformanceType,
   VisitorCategory,
@@ -42,8 +50,14 @@ export const PerformanceRegisterModal: React.FC<PerformanceRegisterModalProps> =
   onClose,
   onSuccess,
 }) => {
-  const { profile } = useAuth();
+  const { profile, isAdmin, isTeamLeader } = useAuth();
   const [projectSites, setProjectSites] = useState<ProjectSite[]>([]);
+  const [crmCustomers, setCrmCustomers] = useState<Customer[]>([]);
+  const [wantsCustomerLink, setWantsCustomerLink] = useState(false);
+  const [loadingCustomers, setLoadingCustomers] = useState(false);
+  const [customersError, setCustomersError] = useState<string | null>(null);
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
+  const [crmVisitorCheck, setCrmVisitorCheck] = useState<CrmAutoVisitorCheckResult | null>(null);
 
   const todayStr = new Date().toISOString().split('T')[0];
 
@@ -66,6 +80,7 @@ export const PerformanceRegisterModal: React.FC<PerformanceRegisterModalProps> =
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
+  const [linkWarning, setLinkWarning] = useState<string | null>(null);
   const [showConfirm, setShowConfirm] = useState(false);
 
   useEffect(() => {
@@ -76,17 +91,65 @@ export const PerformanceRegisterModal: React.FC<PerformanceRegisterModalProps> =
           setSiteName(sites[0].name);
         }
       });
-      // Reset form
+      // Reset form (모달 오픈 시 불필요한 CRM customers 전체 조회를 하지 않음)
       setDate(new Date().toISOString().split('T')[0]);
       setContractIdentifier('');
       setContractCount(1);
       setVisitorCount(1);
+      setWantsCustomerLink(false);
+      setCrmCustomers([]);
+      setCustomersError(null);
+      setSelectedCustomerId('');
+      setCrmVisitorCheck(null);
       setMemo('');
       setError(null);
       setDuplicateWarning(null);
+      setLinkWarning(null);
       setShowConfirm(false);
     }
-  }, [isOpen, profile]);
+  }, [isOpen]);
+
+  // 계약 실적 탭에서 사용자가 고객 연결 옵션을 직접 선택한 경우에만 CRM 고객 목록을 지연 조회
+  useEffect(() => {
+    if (!isOpen || perfType !== 'contract' || !wantsCustomerLink || !profile) {
+      return;
+    }
+    let cancelled = false;
+    setLoadingCustomers(true);
+    setCustomersError(null);
+    const crmScope = resolveViewerScope(isAdmin, isTeamLeader, isAdmin ? 'all' : 'portal');
+    getCustomersByScope(profile, crmScope)
+      .then((list) => {
+        if (!cancelled) setCrmCustomers(list);
+      })
+      .catch((err) => {
+        console.warn('CRM customer list lazy load failed:', err);
+        if (!cancelled) {
+          setCrmCustomers([]);
+          setCustomersError('고객 목록을 불러오지 못했습니다. 연결 없이 계약실적을 등록할 수 있습니다.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCustomers(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, perfType, wantsCustomerLink, profile, isAdmin, isTeamLeader]);
+
+  useEffect(() => {
+    if (!isOpen || perfType !== 'visitor' || !siteName || !date) {
+      setCrmVisitorCheck(null);
+      return;
+    }
+    let cancelled = false;
+    countCrmAutoVisitorsBySiteAndDate(siteName, date).then((res) => {
+      if (!cancelled) setCrmVisitorCheck(res);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, perfType, siteName, date]);
 
   if (!isOpen) return null;
 
@@ -156,12 +219,21 @@ export const PerformanceRegisterModal: React.FC<PerformanceRegisterModalProps> =
         yearMonth,
         status: perfType === 'contract' ? status : 'completed',
         memo: memo.trim(),
+        source: 'manual',
         createdAt: new Date().toISOString(),
       };
+
+      const linkedCustomerId =
+        perfType === 'contract' && wantsCustomerLink && selectedCustomerId
+          ? selectedCustomerId
+          : '';
 
       if (perfType === 'contract') {
         record.contractIdentifier = contractIdentifier.trim();
         record.contractCount = Number(contractCount);
+        if (linkedCustomerId) {
+          record.customerId = linkedCustomerId;
+        }
       } else {
         record.visitorCount = Number(visitorCount);
         record.visitorType = visitorType;
@@ -169,6 +241,30 @@ export const PerformanceRegisterModal: React.FC<PerformanceRegisterModalProps> =
       }
 
       await registerPerformance(record, { uid: profile.uid, name: profile.name });
+
+      // Update CRM customer contract stage ONLY after real contract save succeeded
+      if (linkedCustomerId) {
+        try {
+          await linkContractPerformanceToCustomer(
+            linkedCustomerId,
+            record.id,
+            status,
+            siteName,
+            contractIdentifier.trim(),
+            profile
+          );
+        } catch (linkErr: unknown) {
+          console.warn('CRM contract link update failed (performance saved):', linkErr);
+          const linkMsg =
+            linkErr instanceof Error ? linkErr.message : '고객 계약 상태 연동 중 오류가 발생했습니다.';
+          setLinkWarning(
+            `계약 실적(${record.id})은 정상 저장되었지만, 고객(CRM) 계약 진행 상태 연결에 실패했습니다. 고객 상세 화면에서 상태를 직접 확인해 주세요. (사유: ${linkMsg})`
+          );
+          onSuccess();
+          return;
+        }
+      }
+
       onSuccess();
       onClose();
     } catch (err: unknown) {
@@ -221,7 +317,26 @@ export const PerformanceRegisterModal: React.FC<PerformanceRegisterModalProps> =
             </div>
           )}
 
-          {showConfirm ? (
+          {linkWarning ? (
+            <div className="space-y-4">
+              <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+                <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                <div className="space-y-1 leading-relaxed keep-all">
+                  <div className="font-bold">계약 실적 저장 완료 · 고객 연결 실패</div>
+                  <p>{linkWarning}</p>
+                </div>
+              </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer min-h-[42px]"
+                >
+                  확인 후 닫기
+                </button>
+              </div>
+            </div>
+          ) : showConfirm ? (
             /* Confirmation step */
             <div className="space-y-4">
               <div className="rounded-xl bg-blue-50 border border-blue-100 p-3.5 sm:p-4 text-xs text-blue-900">
@@ -443,6 +558,58 @@ export const PerformanceRegisterModal: React.FC<PerformanceRegisterModalProps> =
                       </select>
                     </div>
                   </div>
+
+                  <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={wantsCustomerLink}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setWantsCustomerLink(checked);
+                          if (!checked) {
+                            setSelectedCustomerId('');
+                            setCustomersError(null);
+                          }
+                        }}
+                        className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <span>고객관리(CRM) 고객과 연결하기 (선택)</span>
+                    </label>
+
+                    {wantsCustomerLink && (
+                      <div className="pt-1 space-y-1.5">
+                        {loadingCustomers ? (
+                          <div className="text-[11px] text-slate-500">고객 목록을 불러오는 중...</div>
+                        ) : customersError ? (
+                          <div className="flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-800">
+                            <AlertCircle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-600" />
+                            <span>{customersError}</span>
+                          </div>
+                        ) : crmCustomers.length === 0 ? (
+                          <div className="text-[11px] text-slate-500">
+                            연결 가능한 고객이 없습니다. (연결 없이도 계약실적 등록 가능)
+                          </div>
+                        ) : (
+                          <select
+                            value={selectedCustomerId}
+                            onChange={(e) => setSelectedCustomerId(e.target.value)}
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 sm:py-2 text-xs text-slate-800 focus:border-blue-500 outline-none"
+                          >
+                            <option value="">연결 안 함 (기존 방식)</option>
+                            {crmCustomers.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name} ({c.phoneMasked}) · {c.siteName}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <p className="text-[10px] text-slate-500">
+                          * 실제 계약실적 저장이 성공한 경우에만 해당 고객의 계약 진행 상태가 연동됩니다.
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5 sm:p-4 space-y-3">
@@ -450,6 +617,24 @@ export const PerformanceRegisterModal: React.FC<PerformanceRegisterModalProps> =
                     <Users2 className="h-4 w-4 text-emerald-600 shrink-0" />
                     <span>내방객 세부 항목</span>
                   </div>
+
+                  {crmVisitorCheck?.status === 'ok' && crmVisitorCheck.count > 0 && (
+                    <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900">
+                      <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                      <span className="leading-relaxed">
+                        <strong>참고 안내:</strong> 동일 현장·일자({date})에 CRM 최초방문으로 자동 생성된 내방실적 <strong>{crmVisitorCheck.count}건</strong>이 있습니다. 수동 내방실적에는 고객 식별 정보가 없어 정확한 중복 여부를 자동 판별할 수 없으므로, 중복 집계 여부를 직접 확인 후 등록해 주세요.
+                      </span>
+                    </div>
+                  )}
+
+                  {crmVisitorCheck?.status === 'error' && (
+                    <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-900">
+                      <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                      <span className="leading-relaxed">
+                        <strong>중복 확인 불가:</strong> {crmVisitorCheck.message} (0건으로 간주하지 않고 안내합니다. 수동 내방실적 등록 자체는 계속 진행할 수 있습니다.)
+                      </span>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
