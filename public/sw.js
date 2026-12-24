@@ -173,3 +173,83 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
+/* -------------------------------------------------------------
+ * WEB PUSH NOTIFICATIONS (Appended without changing cache logic)
+ * ------------------------------------------------------------- */
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+
+  let payload = {};
+  try {
+    payload = event.data.json();
+  } catch {
+    payload = { title: 'VAMOS 업무포털', body: event.data.text() || '새 소식이 등록되었습니다.' };
+  }
+
+  const title = typeof payload.title === 'string' && payload.title ? payload.title : 'VAMOS 업무포털';
+  const body = typeof payload.body === 'string' ? payload.body : '새 소식이 등록되었습니다.';
+  const targetUrl =
+    typeof payload.url === 'string' && payload.url.startsWith('/') ? payload.url : '/';
+  const category = typeof payload.category === 'string' ? payload.category : '';
+  const postId = typeof payload.postId === 'string' ? payload.postId : '';
+  const tag =
+    typeof payload.tag === 'string' && payload.tag
+      ? payload.tag
+      : `vamos-${category || 'notice'}-${postId || Date.now()}`;
+
+  const options = {
+    body,
+    icon: typeof payload.icon === 'string' ? payload.icon : '/pwa-192x192.png',
+    badge: typeof payload.badge === 'string' ? payload.badge : '/pwa-192x192.png',
+    tag,
+    renotify: true,
+    vibrate: [120, 60, 120],
+    data: {
+      url: targetUrl,
+      category,
+      postId,
+    },
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+
+  const data = event.notification.data || {};
+  const rawUrl = typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/';
+  const absoluteUrl = new URL(rawUrl, self.location.origin).href;
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          client.postMessage({
+            type: 'VAMOS_PUSH_NAVIGATE',
+            menu: data.category || '',
+            postId: data.postId || '',
+            url: rawUrl,
+          });
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(absoluteUrl);
+      }
+      return undefined;
+    })
+  );
+});
+
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      clientList.forEach((client) => {
+        client.postMessage({ type: 'VAMOS_PUSH_SUBSCRIPTION_CHANGED' });
+      });
+    })
+  );
+});
+

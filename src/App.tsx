@@ -179,6 +179,55 @@ function MainApp() {
     };
   }, []);
 
+  // Handle deep-link navigation when user taps a PWA push notification
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const ALLOWED_PUSH_MENUS = new Set([
+      'contract_celebrations',
+      'notices',
+      'events',
+      'employee_of_the_month',
+      'profile',
+    ]);
+
+    const applyPushTarget = (menu: string, postId?: string) => {
+      if (!ALLOWED_PUSH_MENUS.has(menu)) return;
+      if (menu === 'contract_celebrations' && postId) {
+        setSelectedCelebrationPostId(postId);
+      }
+      setActiveMenu(menu);
+      setSidebarOpen(false);
+    };
+
+    const params = new URLSearchParams(window.location.search);
+    const initialMenu = params.get('menu') || '';
+    const initialPostId = params.get('postId') || undefined;
+    if (initialMenu && ALLOWED_PUSH_MENUS.has(initialMenu)) {
+      applyPushTarget(initialMenu, initialPostId);
+      params.delete('menu');
+      params.delete('postId');
+      const nextSearch = params.toString();
+      const cleanedUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+      window.history.replaceState({ vamosMenu: initialMenu }, '', cleanedUrl);
+    }
+
+    const handleServiceWorkerMessage = (event: MessageEvent) => {
+      const data = event.data;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'VAMOS_PUSH_NAVIGATE' && typeof data.menu === 'string') {
+        applyPushTarget(data.menu, typeof data.postId === 'string' ? data.postId : undefined);
+      }
+    };
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.addEventListener('message', handleServiceWorkerMessage);
+      return () => {
+        navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage);
+      };
+    }
+    return undefined;
+  }, []);
+
   if (loading) {
     return (
       <div className="flex min-h-screen w-full items-center justify-center bg-slate-900 text-white">

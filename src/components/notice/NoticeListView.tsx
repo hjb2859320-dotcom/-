@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getNotices, saveNotice, deleteNotice } from '../../services/db';
+import { triggerNewPostPushNotification } from '../../services/pushNotifications';
 import type { Notice } from '../../types';
 
 interface NoticeListViewProps {
@@ -105,7 +106,15 @@ export const NoticeListView: React.FC<NoticeListViewProps> = ({
         updatedAt: new Date().toISOString(),
       };
 
+      const isNewNotice = !editFormData.createdAt;
       await saveNotice(noticeToSave);
+      if (isNewNotice) {
+        triggerNewPostPushNotification({
+          category: 'notices',
+          postId: noticeToSave.id,
+          actorUid: profile.uid,
+        });
+      }
       setIsEditing(false);
       await loadNotices();
     } catch (err) {

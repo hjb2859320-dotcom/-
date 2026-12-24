@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getEvents, saveEvent, deleteEvent } from '../../services/db';
+import { triggerNewPostPushNotification } from '../../services/pushNotifications';
 import type { InternalEvent } from '../../types';
 
 interface EventListViewProps {
@@ -116,7 +117,15 @@ export const EventListView: React.FC<EventListViewProps> = ({
         createdAt: editFormData.createdAt || new Date().toISOString(),
       };
 
+      const isNewEvent = !editFormData.createdAt;
       await saveEvent(eventToSave);
+      if (isNewEvent) {
+        triggerNewPostPushNotification({
+          category: 'events',
+          postId: eventToSave.id,
+          actorUid: profile.uid,
+        });
+      }
       setIsEditing(false);
       await loadEvents();
     } catch (err) {

@@ -560,7 +560,18 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
 
               {/* Footer */}
-              <div className="p-2 border-t border-slate-100 bg-slate-50/50 text-center">
+              <div className="p-2 border-t border-slate-100 bg-slate-50/50 flex flex-col items-center gap-1.5 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowNotifications(false);
+                    setActiveMenu('profile');
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                >
+                  <Bell className="h-3 w-3" />
+                  <span>앱 푸시 알림 설정하기</span>
+                </button>
                 <span className="text-[10px] text-slate-400">
                   계약 축하 · 사내자료실 · 공지사항 · 프로모션&이벤트 · 우수직원 실시간 알림
                 </span>

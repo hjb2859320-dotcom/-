@@ -17,6 +17,7 @@ import {
   type Timestamp,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { triggerNewPostPushNotification } from './pushNotifications';
 import type {
   CelebrationEmployeeOption,
   ContractCelebration,
@@ -394,6 +395,13 @@ export async function createContractCelebration(
   } catch (err) {
     console.warn('Notification fan-out failed after celebration post creation:', err);
   }
+
+  // Trigger non-blocking Web Push for installed PWA subscribers
+  triggerNewPostPushNotification({
+    category: 'contract_celebrations',
+    postId: createdPost.id,
+    actorUid: actor.uid,
+  });
 
   emitCelebrationsUpdated();
   return createdPost;

@@ -7,6 +7,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { updateUserProfile } from '../../services/db';
 import { LeedoLogo } from '../common/LeedoLogo';
+import { PushNotificationSettingsCard } from './PushNotificationSettingsCard';
 
 export const MyProfileView: React.FC = () => {
   const { profile, refreshProfile } = useAuth();
@@ -329,6 +330,9 @@ export const MyProfileView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* PWA Push Notification Settings */}
+      <PushNotificationSettingsCard />
     </div>
   );
 };

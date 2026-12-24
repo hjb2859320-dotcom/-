@@ -24,6 +24,7 @@ import {
   deleteEmployeeOfTheMonth,
   getAllUsers,
 } from '../../services/db';
+import { triggerNewPostPushNotification } from '../../services/pushNotifications';
 import type { EmployeeOfTheMonth, UserProfile, AwardCriteria } from '../../types';
 
 export const EmployeeOfTheMonthView: React.FC = () => {
@@ -146,7 +147,15 @@ export const EmployeeOfTheMonthView: React.FC = () => {
         awardedAt: new Date().toISOString(),
       };
 
+      const isNewPublicAward = !editingAwardId && awardToSave.isPublic;
       await saveEmployeeOfTheMonth(awardToSave);
+      if (isNewPublicAward) {
+        triggerNewPostPushNotification({
+          category: 'employee_of_the_month',
+          postId: awardToSave.id,
+          actorUid: profile.uid,
+        });
+      }
       setIsSelecting(false);
       setEditingAwardId(null);
       await loadData();

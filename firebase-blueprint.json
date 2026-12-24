@@ -285,6 +285,47 @@
         "timestamp": { "type": "string" }
       },
       "required": ["id", "customerId", "action", "performedBy", "details", "timestamp"]
+    },
+    "PushSubscription": {
+      "title": "PushSubscription",
+      "description": "PWA Web Push subscription bound to an employee device",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userTeam": { "type": "string" },
+        "endpoint": { "type": "string" },
+        "p256dh": { "type": "string" },
+        "auth": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "preferences": { "type": "object" },
+        "isStandalone": { "type": "boolean" },
+        "platform": { "type": "string" },
+        "userAgent": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "endpoint", "p256dh", "auth", "enabled", "createdAt", "updatedAt"]
+    },
+    "PushDeliveryLog": {
+      "title": "PushDeliveryLog",
+      "description": "Server-side deduplication log for Web Push broadcasts",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "category": { "type": "string" },
+        "postId": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "title": { "type": "string" },
+        "targetCount": { "type": "number" },
+        "sentCount": { "type": "number" },
+        "failedCount": { "type": "number" },
+        "expiredCount": { "type": "number" },
+        "createdAt": { "type": "string" },
+        "completedAt": { "type": "string" }
+      },
+      "required": ["id", "category", "postId", "actorUid", "createdAt"]
     }
   },
   "firestore": {
@@ -347,6 +388,14 @@
     "/customer_audit_logs/{logId}": {
       "schema": "CustomerAuditLog",
       "description": "Audit logs for customer creation, updates, assignment changes, views, and visits"
+    },
+    "/push_subscriptions/{subscriptionId}": {
+      "schema": "PushSubscription",
+      "description": "PWA Web Push device subscriptions and per-category preferences"
+    },
+    "/push_delivery_logs/{logId}": {
+      "schema": "PushDeliveryLog",
+      "description": "Deduplication and delivery summary logs for pushed announcements"
     }
   }
 }

@@ -507,4 +507,38 @@ export interface LoungeMediaMeta {
   createdAtServer?: unknown;
 }
 
+// -------------------------------------------------------------
+// PWA WEB PUSH NOTIFICATIONS (신규 독립 컬렉션: push_subscriptions, push_delivery_logs)
+// -------------------------------------------------------------
+export type PushCategory =
+  | 'contract_celebrations'
+  | 'notices'
+  | 'events'
+  | 'employee_of_the_month';
+
+export interface PushPreferences {
+  contract_celebrations: boolean;
+  notices: boolean;
+  events: boolean;
+  employee_of_the_month: boolean;
+}
+
+export interface PushSubscriptionRecord {
+  id: string;
+  userId: string;
+  userName: string;
+  userTeam: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  enabled: boolean;
+  preferences: PushPreferences;
+  isStandalone: boolean;
+  platform: string;
+  userAgent: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+
 
