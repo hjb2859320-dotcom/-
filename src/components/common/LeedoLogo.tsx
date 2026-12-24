@@ -1,6 +1,7 @@
 import React from 'react';
 
-const VAMOS_LOGO_SRC = '/assets/aistudio/KakaoTalk_20261218_121706849_01_921b3340.png';
+const VAMOS_LOGO_WEBP = '/assets/vamos-logo-256.webp';
+const VAMOS_LOGO_PNG = '/assets/vamos-logo-256.png';
 
 interface LeedoLogoProps {
   className?: string;
@@ -42,13 +43,18 @@ export const LeedoLogo: React.FC<LeedoLogoProps> = ({
       <div
         className={`relative ${dimensions} ${rounded} shrink-0 bg-[#161f2c] shadow-md ring-1 ring-amber-400/35 flex items-center justify-center overflow-hidden aspect-square p-0.5`}
       >
-        <img
-          src={VAMOS_LOGO_SRC}
-          alt="VAMOS"
-          loading="eager"
-          decoding="async"
-          className="h-full w-full object-contain select-none pointer-events-none"
-        />
+        <picture className="h-full w-full flex items-center justify-center">
+          <source srcSet={VAMOS_LOGO_WEBP} type="image/webp" />
+          <img
+            src={VAMOS_LOGO_PNG}
+            alt="VAMOS"
+            width={256}
+            height={256}
+            loading="eager"
+            decoding="async"
+            className="h-full w-full object-contain select-none pointer-events-none"
+          />
+        </picture>
       </div>
 
       {showText && (

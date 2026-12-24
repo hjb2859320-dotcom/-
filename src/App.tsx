@@ -1,31 +1,133 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense, Component } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { Header } from './components/layout/Header';
 import { Sidebar } from './components/layout/Sidebar';
 import { LoginView } from './components/auth/LoginView';
-import { RegisterView } from './components/auth/RegisterView';
-import { PendingApprovalView } from './components/auth/PendingApprovalView';
-import { EmployeeDashboard } from './components/dashboard/EmployeeDashboard';
-import { PerformanceRegisterModal } from './components/performance/PerformanceRegisterModal';
-import { MyPerformanceList } from './components/performance/MyPerformanceList';
-import { PerformanceStats } from './components/performance/PerformanceStats';
-import { NoticeListView } from './components/notice/NoticeListView';
-import { EventListView } from './components/events/EventListView';
-import { EmployeeOfTheMonthView } from './components/employee/EmployeeOfTheMonthView';
-import { ResourceBoardView } from './components/resources/ResourceBoardView';
-import { PersonalCalendarView } from './components/calendar/PersonalCalendarView';
-import { OrganizationChartView } from './components/organization/OrganizationChartView';
-import { AdminDashboard } from './components/admin/AdminDashboard';
-import { AdminEmployeeManagement } from './components/admin/AdminEmployeeManagement';
-import { AdminTeamManagement } from './components/admin/AdminTeamManagement';
-import { AdminProjectManagement } from './components/admin/AdminProjectManagement';
-import { AdminPerformancesView } from './components/admin/AdminPerformancesView';
-import { TeamLeaderPerformanceView } from './components/team/TeamLeaderPerformanceView';
-import { MyProfileView } from './components/profile/MyProfileView';
-import { CustomerManagementView } from './components/crm/CustomerManagementView';
 import { LeedoLogo } from './components/common/LeedoLogo';
 import { OfflineIndicator } from './components/pwa/OfflineIndicator';
 import type { Notice, InternalEvent, ResourceItem } from './types';
+
+// Lazy-loaded views to keep the initial login/shell bundle small
+const RegisterView = lazy(() =>
+  import('./components/auth/RegisterView').then((m) => ({ default: m.RegisterView }))
+);
+const PendingApprovalView = lazy(() =>
+  import('./components/auth/PendingApprovalView').then((m) => ({ default: m.PendingApprovalView }))
+);
+const EmployeeDashboard = lazy(() =>
+  import('./components/dashboard/EmployeeDashboard').then((m) => ({ default: m.EmployeeDashboard }))
+);
+const PerformanceRegisterModal = lazy(() =>
+  import('./components/performance/PerformanceRegisterModal').then((m) => ({ default: m.PerformanceRegisterModal }))
+);
+const MyPerformanceList = lazy(() =>
+  import('./components/performance/MyPerformanceList').then((m) => ({ default: m.MyPerformanceList }))
+);
+const PerformanceStats = lazy(() =>
+  import('./components/performance/PerformanceStats').then((m) => ({ default: m.PerformanceStats }))
+);
+const NoticeListView = lazy(() =>
+  import('./components/notice/NoticeListView').then((m) => ({ default: m.NoticeListView }))
+);
+const EventListView = lazy(() =>
+  import('./components/events/EventListView').then((m) => ({ default: m.EventListView }))
+);
+const EmployeeOfTheMonthView = lazy(() =>
+  import('./components/employee/EmployeeOfTheMonthView').then((m) => ({ default: m.EmployeeOfTheMonthView }))
+);
+const ResourceBoardView = lazy(() =>
+  import('./components/resources/ResourceBoardView').then((m) => ({ default: m.ResourceBoardView }))
+);
+const PersonalCalendarView = lazy(() =>
+  import('./components/calendar/PersonalCalendarView').then((m) => ({ default: m.PersonalCalendarView }))
+);
+const OrganizationChartView = lazy(() =>
+  import('./components/organization/OrganizationChartView').then((m) => ({ default: m.OrganizationChartView }))
+);
+const AdminDashboard = lazy(() =>
+  import('./components/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+const AdminEmployeeManagement = lazy(() =>
+  import('./components/admin/AdminEmployeeManagement').then((m) => ({ default: m.AdminEmployeeManagement }))
+);
+const AdminTeamManagement = lazy(() =>
+  import('./components/admin/AdminTeamManagement').then((m) => ({ default: m.AdminTeamManagement }))
+);
+const AdminProjectManagement = lazy(() =>
+  import('./components/admin/AdminProjectManagement').then((m) => ({ default: m.AdminProjectManagement }))
+);
+const AdminPerformancesView = lazy(() =>
+  import('./components/admin/AdminPerformancesView').then((m) => ({ default: m.AdminPerformancesView }))
+);
+const TeamLeaderPerformanceView = lazy(() =>
+  import('./components/team/TeamLeaderPerformanceView').then((m) => ({ default: m.TeamLeaderPerformanceView }))
+);
+const MyProfileView = lazy(() =>
+  import('./components/profile/MyProfileView').then((m) => ({ default: m.MyProfileView }))
+);
+const CustomerManagementView = lazy(() =>
+  import('./components/crm/CustomerManagementView').then((m) => ({ default: m.CustomerManagementView }))
+);
+const ContractCelebrationView = lazy(() =>
+  import('./components/community/ContractCelebrationView').then((m) => ({ default: m.ContractCelebrationView }))
+);
+const VamosLoungeView = lazy(() =>
+  import('./components/community/VamosLoungeView').then((m) => ({ default: m.VamosLoungeView }))
+);
+
+function ViewLoadingFallback({ dark = false }: { dark?: boolean }) {
+  return (
+    <div
+      className={`flex items-center justify-center ${
+        dark ? 'min-h-screen w-full bg-slate-900 text-slate-300' : 'min-h-[280px] w-full text-slate-500'
+      }`}
+    >
+      <div className="flex flex-col items-center gap-3">
+        <div
+          className={`h-7 w-7 animate-spin rounded-full border-2 border-t-transparent ${
+            dark ? 'border-amber-400' : 'border-blue-600'
+          }`}
+        />
+        <span className="text-xs font-semibold">화면을 불러오는 중...</span>
+      </div>
+    </div>
+  );
+}
+
+interface ChunkErrorBoundaryState {
+  hasError: boolean;
+}
+
+class ChunkErrorBoundary extends Component<{ children: React.ReactNode }, ChunkErrorBoundaryState> {
+  state: ChunkErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): ChunkErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: unknown) {
+    console.error('Lazy view load error:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex min-h-[240px] w-full flex-col items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs">
+          <p className="text-sm font-bold text-slate-900">화면을 불러오지 못했습니다.</p>
+          <p className="text-xs text-slate-500">네트워크 상태를 확인하거나 페이지를 새로고침해 주세요.</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-1 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 cursor-pointer"
+          >
+            새로고침
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function MainApp() {
   const { profile, loading, isApproved, isPending, isRejected, isDeactivated, isAdmin } = useAuth();
@@ -39,6 +141,7 @@ function MainApp() {
   const [selectedNotice, setSelectedNotice] = useState<Notice | null>(null);
   const [selectedEvent, setSelectedEvent] = useState<InternalEvent | null>(null);
   const [selectedResource, setSelectedResource] = useState<ResourceItem | null>(null);
+  const [selectedCelebrationPostId, setSelectedCelebrationPostId] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
     setSuccessToast(msg);
@@ -95,14 +198,26 @@ function MainApp() {
   // Not logged in
   if (!profile) {
     if (authView === 'register') {
-      return <RegisterView onBackToLogin={() => setAuthView('login')} />;
+      return (
+        <ChunkErrorBoundary>
+          <Suspense fallback={<ViewLoadingFallback dark />}>
+            <RegisterView onBackToLogin={() => setAuthView('login')} />
+          </Suspense>
+        </ChunkErrorBoundary>
+      );
     }
     return <LoginView onGoToRegister={() => setAuthView('register')} />;
   }
 
   // Logged in but pending, rejected, or deactivated
   if (isPending || isRejected || isDeactivated) {
-    return <PendingApprovalView />;
+    return (
+      <ChunkErrorBoundary>
+        <Suspense fallback={<ViewLoadingFallback dark />}>
+          <PendingApprovalView />
+        </Suspense>
+      </ChunkErrorBoundary>
+    );
   }
 
   // Active Approved User (Employee or Admin)
@@ -148,10 +263,16 @@ function MainApp() {
             setSelectedResource(r);
             navigateMenu('resources');
           }}
+          onSelectCelebration={(postId) => {
+            setSelectedCelebrationPostId(postId);
+            navigateMenu('contract_celebrations');
+          }}
         />
 
         <main className="flex-1 p-3.5 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0 overflow-x-hidden">
-          {activeMenu === 'dashboard' && (
+          <ChunkErrorBoundary key={activeMenu}>
+            <Suspense fallback={<ViewLoadingFallback />}>
+              {activeMenu === 'dashboard' && (
             <EmployeeDashboard
               onOpenRegister={() => setIsRegisterModalOpen(true)}
               onNavigate={navigateMenu}
@@ -211,6 +332,18 @@ function MainApp() {
             <EmployeeOfTheMonthView />
           )}
 
+          {activeMenu === 'contract_celebrations' && (
+            <ContractCelebrationView
+              initialPostId={selectedCelebrationPostId}
+              onClearInitialPostId={() => setSelectedCelebrationPostId(null)}
+              onShowToast={showToast}
+            />
+          )}
+
+          {activeMenu === 'vamos_lounge' && (
+            <VamosLoungeView onShowToast={showToast} />
+          )}
+
           {activeMenu === 'profile' && (
             <MyProfileView />
           )}
@@ -264,20 +397,28 @@ function MainApp() {
             <EmployeeOfTheMonthView />
           )}
 
-          {activeMenu === 'admin_projects' && (
-            <AdminProjectManagement />
-          )}
+              {activeMenu === 'admin_projects' && (
+                <AdminProjectManagement />
+              )}
+            </Suspense>
+          </ChunkErrorBoundary>
         </main>
       </div>
 
       {/* Register Performance Modal */}
-      <PerformanceRegisterModal
-        isOpen={isRegisterModalOpen}
-        onClose={() => setIsRegisterModalOpen(false)}
-        onSuccess={() => {
-          showToast('실적이 데이터베이스에 성공적으로 등록되었습니다.');
-        }}
-      />
+      {isRegisterModalOpen && (
+        <ChunkErrorBoundary>
+          <Suspense fallback={null}>
+            <PerformanceRegisterModal
+              isOpen={isRegisterModalOpen}
+              onClose={() => setIsRegisterModalOpen(false)}
+              onSuccess={() => {
+                showToast('실적이 데이터베이스에 성공적으로 등록되었습니다.');
+              }}
+            />
+          </Suspense>
+        </ChunkErrorBoundary>
+      )}
     </div>
   );
 }

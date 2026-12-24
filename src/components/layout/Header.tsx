@@ -15,6 +15,7 @@ import {
   CheckCheck,
   RefreshCw,
   ChevronRight,
+  Trophy,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { LeedoLogo } from '../common/LeedoLogo';
@@ -24,6 +25,11 @@ import {
   markNotificationAsRead,
   markAllNotificationsAsRead,
 } from '../../services/db';
+import {
+  getUserNotifications,
+  markAllUserNotificationsRead,
+  markUserNotificationRead,
+} from '../../services/contractCelebrations';
 import type {
   AppNotification,
   NotificationCategory,
@@ -39,6 +45,7 @@ interface HeaderProps {
   onSelectNotice?: (notice: Notice) => void;
   onSelectEvent?: (event: InternalEvent) => void;
   onSelectResource?: (resource: ResourceItem) => void;
+  onSelectCelebration?: (postId: string) => void;
 }
 
 function formatTimeAgo(dateStr: string): string {
@@ -94,6 +101,13 @@ function getCategoryConfig(category: NotificationCategory, isImportant?: boolean
         badgeClass: 'bg-purple-50 text-purple-700 border-purple-200',
         iconBgClass: 'bg-purple-100 text-purple-700',
       };
+    case 'celebration':
+      return {
+        icon: Trophy,
+        label: '계약 축하',
+        badgeClass: 'bg-amber-50 text-amber-800 border-amber-300 font-bold',
+        iconBgClass: 'bg-[#0F1E36] text-amber-300',
+      };
   }
 }
 
@@ -103,6 +117,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectNotice,
   onSelectEvent,
   onSelectResource,
+  onSelectCelebration,
 }) => {
   const { profile, logout, isAdmin, canAccessTeamLeaderSystem } = useAuth();
   const [showUserMenu, setShowUserMenu] = useState(false);
@@ -131,12 +146,33 @@ export const Header: React.FC<HeaderProps> = ({
 
   const isExecutive = ['대표', '이사', '본부장'].includes(profile?.position || '');
 
-  // Load real-time notifications
+  // Load real-time notifications (existing portal + personal Firestore contract celebration notifications)
   const loadNotifications = useCallback(async () => {
     try {
       setNotifLoading(true);
-      const list = await getRecentNotifications();
-      setNotifications(list);
+      const [legacyList, personalList] = await Promise.all([
+        getRecentNotifications(),
+        profile?.uid ? getUserNotifications(profile.uid).catch(() => []) : Promise.resolve([]),
+      ]);
+
+      const celebrationNotifs: AppNotification[] = personalList.map((item) => ({
+        id: item.id,
+        category: 'celebration',
+        categoryLabel: '계약 축하',
+        title: item.title,
+        message: item.message,
+        targetMenu: 'contract_celebrations',
+        targetId: item.postId,
+        createdAt: item.createdAt,
+        authorName: item.authorName || 'VAMOS',
+        isRead: item.isRead,
+        isFirestoreDoc: true,
+      }));
+
+      const merged = [...celebrationNotifs, ...legacyList].sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+      setNotifications(merged);
       if (profile?.uid) {
         setReadNotificationIds(getReadNotificationIds(profile.uid));
       }
@@ -148,10 +184,17 @@ export const Header: React.FC<HeaderProps> = ({
   }, [profile?.uid]);
 
   useEffect(() => {
-    loadNotifications();
+    const initialTimer = window.setTimeout(() => {
+      loadNotifications();
+    }, 250);
 
     const handleUpdate = () => {
       loadNotifications();
+    };
+    const handleReadUpdate = () => {
+      if (profile?.uid) {
+        setReadNotificationIds(getReadNotificationIds(profile.uid));
+      }
     };
 
     window.addEventListener('leedo_notifications_updated', handleUpdate);
@@ -159,19 +202,19 @@ export const Header: React.FC<HeaderProps> = ({
     window.addEventListener('leedo_notices_updated', handleUpdate);
     window.addEventListener('leedo_events_updated', handleUpdate);
     window.addEventListener('leedo_star_updated', handleUpdate);
-    window.addEventListener('leedo_notifications_read_updated', () => {
-      if (profile?.uid) {
-        setReadNotificationIds(getReadNotificationIds(profile.uid));
-      }
-    });
+    window.addEventListener('vamos_personal_notifications_updated', handleUpdate);
+    window.addEventListener('leedo_notifications_read_updated', handleReadUpdate);
     window.addEventListener('storage', handleUpdate);
 
     return () => {
+      window.clearTimeout(initialTimer);
       window.removeEventListener('leedo_notifications_updated', handleUpdate);
       window.removeEventListener('leedo_resources_updated', handleUpdate);
       window.removeEventListener('leedo_notices_updated', handleUpdate);
       window.removeEventListener('leedo_events_updated', handleUpdate);
       window.removeEventListener('leedo_star_updated', handleUpdate);
+      window.removeEventListener('vamos_personal_notifications_updated', handleUpdate);
+      window.removeEventListener('leedo_notifications_read_updated', handleReadUpdate);
       window.removeEventListener('storage', handleUpdate);
     };
   }, [loadNotifications, profile?.uid]);
@@ -193,7 +236,9 @@ export const Header: React.FC<HeaderProps> = ({
 
   // Compute unread count
   const unreadCount = useMemo(() => {
-    return notifications.filter((n) => !readNotificationIds.includes(n.id)).length;
+    return notifications.filter((n) =>
+      n.isFirestoreDoc ? !n.isRead : !readNotificationIds.includes(n.id)
+    ).length;
   }, [notifications, readNotificationIds]);
 
   // Filtered notifications by category
@@ -205,12 +250,22 @@ export const Header: React.FC<HeaderProps> = ({
   // Handle clicking a notification
   const handleNotificationClick = (n: AppNotification) => {
     if (profile?.uid) {
-      markNotificationAsRead(profile.uid, n.id);
-      setReadNotificationIds((prev) => (prev.includes(n.id) ? prev : [...prev, n.id]));
+      if (n.isFirestoreDoc) {
+        markUserNotificationRead(n.id, profile.uid);
+        setNotifications((prev) =>
+          prev.map((item) => (item.id === n.id ? { ...item, isRead: true } : item))
+        );
+      } else {
+        markNotificationAsRead(profile.uid, n.id);
+        setReadNotificationIds((prev) => (prev.includes(n.id) ? prev : [...prev, n.id]));
+      }
     }
     setShowNotifications(false);
 
-    if (n.category === 'notice' && n.itemData) {
+    if (n.category === 'celebration' && n.targetId) {
+      onSelectCelebration?.(n.targetId);
+      setActiveMenu('contract_celebrations');
+    } else if (n.category === 'notice' && n.itemData) {
       onSelectNotice?.(n.itemData as Notice);
       setActiveMenu('notices');
     } else if (n.category === 'event' && n.itemData) {
@@ -229,9 +284,18 @@ export const Header: React.FC<HeaderProps> = ({
   // Mark all notifications as read
   const handleMarkAllAsRead = () => {
     if (!profile?.uid) return;
-    const allIds = notifications.map((n) => n.id);
-    markAllNotificationsAsRead(profile.uid, allIds);
-    setReadNotificationIds(allIds);
+    const legacyIds = notifications.filter((n) => !n.isFirestoreDoc).map((n) => n.id);
+    if (legacyIds.length > 0) {
+      markAllNotificationsAsRead(profile.uid, legacyIds);
+      setReadNotificationIds((prev) => Array.from(new Set([...prev, ...legacyIds])));
+    }
+    const hasUnreadPersonal = notifications.some((n) => n.isFirestoreDoc && !n.isRead);
+    if (hasUnreadPersonal) {
+      markAllUserNotificationsRead(profile.uid);
+      setNotifications((prev) =>
+        prev.map((item) => (item.isFirestoreDoc ? { ...item, isRead: true } : item))
+      );
+    }
   };
 
   return (
@@ -358,6 +422,16 @@ export const Header: React.FC<HeaderProps> = ({
                     전체 ({notifications.length})
                   </button>
                   <button
+                    onClick={() => setNotifCategoryFilter('celebration')}
+                    className={`rounded-lg px-2.5 py-1 font-bold whitespace-nowrap transition-all cursor-pointer ${
+                      notifCategoryFilter === 'celebration'
+                        ? 'bg-[#0F1E36] text-amber-300 shadow-xs'
+                        : 'bg-white text-slate-600 hover:bg-amber-50 border border-slate-200'
+                    }`}
+                  >
+                    계약 축하
+                  </button>
+                  <button
                     onClick={() => setNotifCategoryFilter('resource')}
                     className={`rounded-lg px-2.5 py-1 font-bold whitespace-nowrap transition-all cursor-pointer ${
                       notifCategoryFilter === 'resource'
@@ -404,7 +478,9 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="flex-1 overflow-y-auto p-2.5 space-y-2">
                 {filteredNotifications.length > 0 ? (
                   filteredNotifications.map((n) => {
-                    const isRead = readNotificationIds.includes(n.id);
+                    const isRead = n.isFirestoreDoc
+                      ? !!n.isRead
+                      : readNotificationIds.includes(n.id);
                     const config = getCategoryConfig(n.category, n.isImportant);
                     const IconComp = config.icon;
 
@@ -486,7 +562,7 @@ export const Header: React.FC<HeaderProps> = ({
               {/* Footer */}
               <div className="p-2 border-t border-slate-100 bg-slate-50/50 text-center">
                 <span className="text-[10px] text-slate-400">
-                  사내자료실 · 공지사항 · 프로모션&이벤트 · 이달의 우수직원 실시간 알림 연동
+                  계약 축하 · 사내자료실 · 공지사항 · 프로모션&이벤트 · 우수직원 실시간 알림
                 </span>
               </div>
             </div>

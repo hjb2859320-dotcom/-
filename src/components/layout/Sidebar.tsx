@@ -20,6 +20,8 @@ import {
   Crown,
   LogOut,
   Contact,
+  Trophy,
+  MessageSquareHeart,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { LeedoLogo } from '../common/LeedoLogo';
@@ -54,6 +56,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { id: 'events', label: '프로모션 & 이벤트', icon: Calendar },
     { id: 'employee_of_the_month', label: '이달의 우수직원', icon: Award },
     { id: 'profile', label: '내 계정 정보', icon: User },
+  ];
+
+  // VAMOS COMMUNITY 메뉴 (전체 직원 열람 가능)
+  const communityMenuItems = [
+    { id: 'contract_celebrations', label: '계약 축하 피드', icon: Trophy },
+    { id: 'vamos_lounge', label: '바모스 라운지', icon: MessageSquareHeart },
   ];
 
   // 팀장 전용 시스템 메뉴 (소속 팀장 및 관리자만 노출, 일반 직원은 비노출)
@@ -178,6 +186,39 @@ export const Sidebar: React.FC<SidebarProps> = ({
                         등록
                       </span>
                     )}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* VAMOS COMMUNITY (전체 직원) */}
+          <div className="pt-2 border-t border-slate-800/80">
+            <div className="px-3 pb-2 text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
+              VAMOS COMMUNITY
+            </div>
+            <nav className="space-y-1">
+              {communityMenuItems.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeMenu === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => handleSelect(item.id)}
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-amber-400 text-[#0F1E36] shadow-md font-bold'
+                        : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <Icon
+                        className={`h-4 w-4 shrink-0 ${
+                          isActive ? 'text-[#0F1E36]' : 'text-amber-300'
+                        }`}
+                      />
+                      <span>{item.label}</span>
+                    </div>
                   </button>
                 );
               })}

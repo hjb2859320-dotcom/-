@@ -205,20 +205,22 @@ export interface MonthlyStats {
   revisitVisitors: number;
 }
 
-// 사내 알림 (App Notifications - 사내자료실, 사내 공지사항, 프로모션&이벤트, 이달의 우수직원)
-export type NotificationCategory = 'resource' | 'notice' | 'event' | 'star';
+// 사내 알림 (App Notifications - 사내자료실, 사내 공지사항, 프로모션&이벤트, 이달의 우수직원, 계약 축하 피드)
+export type NotificationCategory = 'resource' | 'notice' | 'event' | 'star' | 'celebration';
 
 export interface AppNotification {
   id: string;
   category: NotificationCategory;
-  categoryLabel: string; // '사내자료실' | '사내 공지' | '프로모션&이벤트' | '이달의 우수직원'
+  categoryLabel: string; // '사내자료실' | '사내 공지' | '프로모션&이벤트' | '이달의 우수직원' | '계약 축하'
   title: string;
   message: string;
-  targetMenu: string; // 'resources' | 'notices' | 'events' | 'employee_of_the_month'
+  targetMenu: string; // 'resources' | 'notices' | 'events' | 'employee_of_the_month' | 'contract_celebrations'
   targetId: string;
   createdAt: string; // ISO string
   authorName?: string;
   isImportant?: boolean;
+  isRead?: boolean;
+  isFirestoreDoc?: boolean;
   itemData?: Notice | ResourceItem | InternalEvent | EmployeeOfTheMonth;
 }
 
@@ -331,4 +333,178 @@ export interface CustomerAuditLog {
   isTestData?: boolean;
   timestamp: string;
 }
+
+// -------------------------------------------------------------
+// CONTRACT CELEBRATION FEED (계약 축하 피드 - 실적 시스템과 완전 분리)
+// -------------------------------------------------------------
+export interface CelebrationEmployeeOption {
+  uid: string;
+  name: string;
+  team: string;
+  department?: string;
+  position: string;
+  status: AccountStatus;
+  role: UserRole;
+}
+
+export interface ContractCelebration {
+  id: string;
+  siteId: string;
+  siteName: string;
+  unitNumber: string;
+  primaryCounselorId: string;
+  primaryCounselorName: string;
+  primaryCounselorTeam: string;
+  primaryCounselorPosition: string;
+  contractManagerId?: string | null;
+  contractManagerName?: string | null;
+  contractManagerTeam?: string | null;
+  contractManagerPosition?: string | null;
+  secondaryCounselorId?: string | null;
+  secondaryCounselorName?: string | null;
+  secondaryCounselorTeam?: string | null;
+  secondaryCounselorPosition?: string | null;
+  contractDate: string; // YYYY-MM-DD
+  yearMonth: string; // YYYY-MM
+  message?: string;
+  imageUrl?: string | null;
+  reactionCount: number;
+  commentCount: number;
+  status: 'published';
+  authorId: string;
+  authorName: string;
+  authorPosition: string;
+  authorTeam: string;
+  createdAt: string; // client fallback ISO string
+  createdAtServer?: unknown; // Firestore serverTimestamp
+  updatedAt?: string;
+  updatedAtServer?: unknown;
+}
+
+export interface ContractCelebrationComment {
+  id: string;
+  postId: string;
+  content: string;
+  authorId: string;
+  authorName: string;
+  authorPosition: string;
+  authorTeam: string;
+  isEdited?: boolean;
+  createdAt: string;
+  createdAtServer?: unknown;
+  updatedAt?: string;
+  updatedAtServer?: unknown;
+}
+
+export interface ContractCelebrationReaction {
+  id: string; // ${postId}__${userId}
+  postId: string;
+  userId: string;
+  userName: string;
+  userPosition: string;
+  userTeam: string;
+  createdAt: string;
+  createdAtServer?: unknown;
+}
+
+export interface UserNotificationDoc {
+  id: string;
+  userId: string;
+  type: 'contract_celebration';
+  title: string;
+  message: string;
+  postId: string;
+  siteName: string;
+  unitNumber: string;
+  authorName: string;
+  isRead: boolean;
+  createdAt: string;
+  createdAtServer?: unknown;
+  readAt?: string;
+  readAtServer?: unknown;
+}
+
+// -------------------------------------------------------------
+// VAMOS LOUNGE (바모스 라운지 - 사내 커뮤니티, 기존 기능과 완전 분리)
+// -------------------------------------------------------------
+export type LoungePostStatus = 'published' | 'hidden';
+export type LoungeViewMode = 'all' | 'board' | 'feed';
+export type LoungeSortMode = 'latest' | 'popular';
+
+export interface LoungeCategory {
+  id: string;
+  name: string;
+  description?: string;
+  order: number;
+  isActive: boolean;
+  isSystem?: boolean;
+  createdAt: string;
+  createdAtServer?: unknown;
+  updatedAt?: string;
+  updatedAtServer?: unknown;
+}
+
+export interface LoungePost {
+  postId: string;
+  categoryId: string;
+  categoryNameSnapshot?: string;
+  authorId: string;
+  authorName: string;
+  authorTeam: string;
+  authorPosition?: string;
+  title: string;
+  content: string;
+  imageUrls: string[]; // 'lounge_media://${mediaId}' references
+  likeCount: number;
+  commentCount: number;
+  isPinned: boolean;
+  status: LoungePostStatus;
+  isEdited?: boolean;
+  createdAt: string;
+  createdAtServer?: unknown;
+  updatedAt: string;
+  updatedAtServer?: unknown;
+}
+
+export interface LoungeComment {
+  id: string;
+  postId: string;
+  authorId: string;
+  authorName: string;
+  authorTeam: string;
+  authorPosition?: string;
+  content: string;
+  isEdited?: boolean;
+  createdAt: string;
+  createdAtServer?: unknown;
+  updatedAt?: string;
+  updatedAtServer?: unknown;
+}
+
+export interface LoungeReaction {
+  id: string; // ${postId}__${userId}
+  postId: string;
+  userId: string;
+  userName: string;
+  userTeam: string;
+  userPosition?: string;
+  createdAt: string;
+  createdAtServer?: unknown;
+}
+
+export interface LoungeMediaMeta {
+  id: string;
+  kind: 'meta';
+  postId: string;
+  authorId: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  width: number;
+  height: number;
+  totalChunks: number;
+  createdAt: string;
+  createdAtServer?: unknown;
+}
+
 

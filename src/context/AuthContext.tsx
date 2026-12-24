@@ -6,6 +6,9 @@ import {
   createUserProfile,
   authenticateUser,
   purgeAllTestAccounts,
+  purgeLocalTestCache,
+  PURGED_TEST_UIDS,
+  PURGED_TEST_LOGIN_IDS,
   DEFAULT_USERS,
 } from '../services/db';
 import type { UserProfile } from '../types';
@@ -40,60 +43,80 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(() => {
-    // Check auto-login session
+    // Check auto-login session synchronously and exclude purged legacy demo accounts immediately
     const isAutoLogin = localStorage.getItem('leedo_auto_login') === 'true';
     const saved =
       localStorage.getItem('leedo_current_session') ||
       sessionStorage.getItem('leedo_current_session');
     if (saved && (isAutoLogin || !localStorage.getItem('leedo_logged_out'))) {
       try {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved) as UserProfile;
+        if (
+          parsed?.uid &&
+          !PURGED_TEST_UIDS.includes(parsed.uid) &&
+          !PURGED_TEST_LOGIN_IDS.includes(parsed.loginId?.toLowerCase() || '')
+        ) {
+          return parsed;
+        }
       } catch {
         return null;
       }
     }
     return null;
   });
-  const [loading, setLoading] = useState<boolean>(true);
+  // Render LoginView / cached session immediately without blocking on background Firestore maintenance
+  const [loading, setLoading] = useState<boolean>(false);
 
   useEffect(() => {
     testFirestoreConnection();
+    purgeLocalTestCache();
 
-    // Check if auto-login session exists and refresh latest status from DB
-    const initAuth = async () => {
-      await purgeAllTestAccounts().catch(() => {});
-
+    // Refresh auto-login session status from Firestore in the background
+    const refreshSavedSession = async () => {
       const isAutoLogin = localStorage.getItem('leedo_auto_login') === 'true';
       const saved =
         localStorage.getItem('leedo_current_session') ||
         sessionStorage.getItem('leedo_current_session');
 
-      if (saved && (isAutoLogin || !localStorage.getItem('leedo_logged_out'))) {
-        try {
-          const parsed = JSON.parse(saved) as UserProfile;
-          if (parsed && parsed.uid) {
-            const fresh = await getUserProfile(parsed.uid);
-            if (fresh && fresh.status === 'active') {
-              setProfile(fresh);
-              if (isAutoLogin) {
-                localStorage.setItem('leedo_current_session', JSON.stringify(fresh));
-              } else {
-                sessionStorage.setItem('leedo_current_session', JSON.stringify(fresh));
-              }
-            } else if (fresh) {
-              setProfile(fresh);
-            } else if (isAutoLogin) {
-              setProfile(null);
-            }
-          }
-        } catch (err) {
-          console.warn('Auto-login session parse error:', err);
-        }
+      if (!saved || (!isAutoLogin && localStorage.getItem('leedo_logged_out'))) {
+        return;
       }
-      setLoading(false);
+
+      try {
+        const parsed = JSON.parse(saved) as UserProfile;
+        if (!parsed?.uid) return;
+        const fresh = await getUserProfile(parsed.uid);
+        if (fresh && fresh.status === 'active') {
+          setProfile(fresh);
+          if (isAutoLogin) {
+            localStorage.setItem('leedo_current_session', JSON.stringify(fresh));
+          } else {
+            sessionStorage.setItem('leedo_current_session', JSON.stringify(fresh));
+          }
+        } else if (fresh) {
+          setProfile(fresh);
+        } else if (isAutoLogin) {
+          setProfile(null);
+        }
+      } catch (err) {
+        console.warn('Auto-login session refresh error:', err);
+      }
     };
 
-    initAuth();
+    refreshSavedSession();
+
+    // Run legacy demo cleanup asynchronously during idle time so it never blocks login/first paint
+    let cancelled = false;
+    const idleTimer = window.setTimeout(() => {
+      if (!cancelled) {
+        purgeAllTestAccounts().catch(() => {});
+      }
+    }, 1500);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(idleTimer);
+    };
   }, []);
 
   useEffect(() => {

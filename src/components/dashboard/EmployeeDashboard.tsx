@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import {
   FileCheck2,
   Users2,
@@ -33,7 +33,9 @@ import type {
   EmployeeOfTheMonth,
   ProjectSite,
 } from '../../types';
-import { MonthlyPerformanceChart } from './MonthlyPerformanceChart';
+const MonthlyPerformanceChart = lazy(() =>
+  import('./MonthlyPerformanceChart').then((m) => ({ default: m.MonthlyPerformanceChart }))
+);
 
 interface EmployeeDashboardProps {
   onOpenRegister: () => void;
@@ -426,7 +428,15 @@ export const EmployeeDashboard: React.FC<EmployeeDashboardProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left 2 Cols: Monthly Trend Chart */}
         <div className="lg:col-span-2">
-          <MonthlyPerformanceChart records={activeRecords} />
+          <Suspense
+            fallback={
+              <div className="flex h-[320px] items-center justify-center rounded-2xl border border-slate-200/90 bg-white text-xs font-semibold text-slate-400 shadow-xs">
+                실적 추이 차트를 불러오는 중...
+              </div>
+            }
+          >
+            <MonthlyPerformanceChart records={activeRecords} />
+          </Suspense>
         </div>
 
         {/* Right 1 Col: Employee of the Month Feature Card */}

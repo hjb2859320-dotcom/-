@@ -609,22 +609,54 @@ export function sortProjectSitesNewestFirst(sites: ProjectSite[]): ProjectSite[]
   });
 }
 
-export async function getProjectSites(): Promise<ProjectSite[]> {
-  try {
-    const snap = await getDocs(collection(db, 'projects'));
-    if (!snap.empty) {
-      const sites = sortProjectSitesNewestFirst(
-        snap.docs.map((d) => d.data() as ProjectSite)
-      );
-      setLocalCache('projects', sites);
-      return sites;
-    }
-  } catch (err) {
-    console.warn('Firestore getProjectSites fallback to local:', err);
+const SHORT_READ_TTL_MS = 10_000;
+const inFlightReads = new Map<string, Promise<unknown>>();
+const shortReadCache = new Map<string, { value: unknown; expiresAt: number }>();
+
+function readWithDedupe<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
+  const cached = shortReadCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) {
+    return Promise.resolve(cached.value as T);
   }
-  return sortProjectSitesNewestFirst(
-    getLocalCache('projects', DEFAULT_PROJECT_SITES)
-  );
+  const existing = inFlightReads.get(key);
+  if (existing) {
+    return existing as Promise<T>;
+  }
+  const promise = fetcher()
+    .then((result) => {
+      shortReadCache.set(key, { value: result, expiresAt: Date.now() + SHORT_READ_TTL_MS });
+      return result;
+    })
+    .finally(() => {
+      inFlightReads.delete(key);
+    });
+  inFlightReads.set(key, promise);
+  return promise;
+}
+
+function invalidateReadCache(key: string): void {
+  shortReadCache.delete(key);
+  inFlightReads.delete(key);
+}
+
+export async function getProjectSites(): Promise<ProjectSite[]> {
+  return readWithDedupe('projects', async () => {
+    try {
+      const snap = await getDocs(collection(db, 'projects'));
+      if (!snap.empty) {
+        const sites = sortProjectSitesNewestFirst(
+          snap.docs.map((d) => d.data() as ProjectSite)
+        );
+        setLocalCache('projects', sites);
+        return sites;
+      }
+    } catch (err) {
+      console.warn('Firestore getProjectSites fallback to local:', err);
+    }
+    return sortProjectSitesNewestFirst(
+      getLocalCache('projects', DEFAULT_PROJECT_SITES)
+    );
+  });
 }
 
 export async function saveProjectSite(site: ProjectSite): Promise<void> {
@@ -643,6 +675,7 @@ export async function saveProjectSite(site: ProjectSite): Promise<void> {
     console.warn('Firestore saveProjectSite fallback saved locally:', err);
   }
 
+  invalidateReadCache('projects');
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('leedo_projects_updated'));
   }
@@ -659,6 +692,7 @@ export async function deleteProjectSite(id: string): Promise<void> {
     console.warn('Firestore deleteProjectSite fallback saved locally:', err);
   }
 
+  invalidateReadCache('projects');
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('leedo_projects_updated'));
   }
@@ -715,8 +749,42 @@ export async function getAllPerformances(yearMonth?: string): Promise<Performanc
 }
 
 export async function getPerformancesByEmployee(employeeId: string): Promise<PerformanceRecord[]> {
-  const all = await getAllPerformances();
-  return all.filter((p) => p.employeeId === employeeId);
+  if (!employeeId) return [];
+  try {
+    // Use where() without orderBy so no composite Firestore index is required
+    const q = query(
+      collection(db, 'performances'),
+      where('employeeId', '==', employeeId)
+    );
+    const snap = await getDocs(q);
+    const dbRecords = snap.docs
+      .map((d) => {
+        const r = d.data() as PerformanceRecord;
+        if (!r.team && r.department) r.team = r.department;
+        return r;
+      })
+      .filter(
+        (r) =>
+          !PURGED_TEST_UIDS.includes(r.employeeId) &&
+          !r.id.startsWith('perf-')
+      )
+      .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+    // Do NOT overwrite the full 'performances' local cache with a single employee's subset
+    return dbRecords;
+  } catch (err) {
+    console.warn('Firestore getPerformancesByEmployee fallback to local:', err);
+  }
+
+  const rawLocal = getLocalCache<PerformanceRecord[]>('performances', DEFAULT_PERFORMANCES);
+  return rawLocal
+    .filter(
+      (r) =>
+        r.employeeId === employeeId &&
+        !PURGED_TEST_UIDS.includes(r.employeeId) &&
+        !r.id.startsWith('perf-')
+    )
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 }
 
 export async function checkDuplicateContract(
@@ -948,18 +1016,20 @@ export const DEFAULT_RESOURCES: ResourceItem[] = [
 ];
 
 export async function getResourceItems(): Promise<ResourceItem[]> {
-  try {
-    const q = query(collection(db, 'resources'), orderBy('createdAt', 'desc'));
-    const snap = await getDocs(q);
-    if (!snap.empty) {
-      const items = snap.docs.map((d) => d.data() as ResourceItem);
-      setLocalCache('resources', items);
-      return items;
+  return readWithDedupe('resources', async () => {
+    try {
+      const q = query(collection(db, 'resources'), orderBy('createdAt', 'desc'));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        const items = snap.docs.map((d) => d.data() as ResourceItem);
+        setLocalCache('resources', items);
+        return items;
+      }
+    } catch (err) {
+      console.warn('Firestore getResourceItems fallback to local:', err);
     }
-  } catch (err) {
-    console.warn('Firestore getResourceItems fallback to local:', err);
-  }
-  return getLocalCache('resources', DEFAULT_RESOURCES);
+    return getLocalCache('resources', DEFAULT_RESOURCES);
+  });
 }
 
 export async function saveResourceItem(item: ResourceItem): Promise<void> {
@@ -976,6 +1046,7 @@ export async function saveResourceItem(item: ResourceItem): Promise<void> {
     console.warn('Firestore saveResourceItem fallback saved locally:', err);
   }
 
+  invalidateReadCache('resources');
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('leedo_resources_updated'));
     window.dispatchEvent(new CustomEvent('leedo_notifications_updated'));
@@ -1000,6 +1071,7 @@ export async function deleteResourceItem(id: string): Promise<void> {
     console.warn('Firestore deleteResourceItem fallback saved locally:', err);
   }
 
+  invalidateReadCache('resources');
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('leedo_resources_updated'));
     window.dispatchEvent(new CustomEvent('leedo_notifications_updated'));
@@ -1013,6 +1085,7 @@ export async function incrementResourceDownload(id: string): Promise<void> {
   );
   setLocalCache('resources', updated);
 
+  invalidateReadCache('resources');
   try {
     const r = updated.find((x) => x.id === id);
     if (r) {
@@ -1133,18 +1206,20 @@ export const DEFAULT_NOTICES: Notice[] = [
 ];
 
 export async function getNotices(): Promise<Notice[]> {
-  try {
-    const q = query(collection(db, 'notices'), orderBy('createdAt', 'desc'));
-    const snap = await getDocs(q);
-    if (!snap.empty) {
-      const data = snap.docs.map((d) => d.data() as Notice);
-      setLocalCache('notices', data);
-      return data;
+  return readWithDedupe('notices', async () => {
+    try {
+      const q = query(collection(db, 'notices'), orderBy('createdAt', 'desc'));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        const data = snap.docs.map((d) => d.data() as Notice);
+        setLocalCache('notices', data);
+        return data;
+      }
+    } catch (err) {
+      console.warn('Firestore getNotices fallback to local:', err);
     }
-  } catch (err) {
-    console.warn('Firestore getNotices fallback to local:', err);
-  }
-  return getLocalCache('notices', DEFAULT_NOTICES);
+    return getLocalCache('notices', DEFAULT_NOTICES);
+  });
 }
 
 export async function saveNotice(notice: Notice): Promise<void> {
@@ -1161,6 +1236,7 @@ export async function saveNotice(notice: Notice): Promise<void> {
     console.warn('Firestore saveNotice fallback saved locally:', err);
   }
 
+  invalidateReadCache('notices');
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('leedo_notices_updated'));
     window.dispatchEvent(new CustomEvent('leedo_notifications_updated'));
@@ -1178,6 +1254,7 @@ export async function deleteNotice(id: string): Promise<void> {
     console.warn('Firestore deleteNotice fallback saved locally:', err);
   }
 
+  invalidateReadCache('notices');
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('leedo_notices_updated'));
     window.dispatchEvent(new CustomEvent('leedo_notifications_updated'));
@@ -1217,16 +1294,18 @@ export const DEFAULT_EVENTS: InternalEvent[] = [
 ];
 
 export async function getEvents(): Promise<InternalEvent[]> {
-  try {
-    const q = query(collection(db, 'events'), orderBy('startDate', 'desc'));
-    const snap = await getDocs(q);
-    const data = snap.docs.map((d) => d.data() as InternalEvent);
-    setLocalCache('events', data);
-    return data;
-  } catch (err) {
-    console.warn('Firestore getEvents fallback to local:', err);
-    return getLocalCache<InternalEvent[]>('events', []);
-  }
+  return readWithDedupe('events', async () => {
+    try {
+      const q = query(collection(db, 'events'), orderBy('startDate', 'desc'));
+      const snap = await getDocs(q);
+      const data = snap.docs.map((d) => d.data() as InternalEvent);
+      setLocalCache('events', data);
+      return data;
+    } catch (err) {
+      console.warn('Firestore getEvents fallback to local:', err);
+      return getLocalCache<InternalEvent[]>('events', []);
+    }
+  });
 }
 
 export async function saveEvent(event: InternalEvent): Promise<void> {
@@ -1239,6 +1318,7 @@ export async function saveEvent(event: InternalEvent): Promise<void> {
     : [event, ...current];
   setLocalCache('events', updated);
 
+  invalidateReadCache('events');
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('leedo_events_updated'));
     window.dispatchEvent(new CustomEvent('leedo_notifications_updated'));
@@ -1252,6 +1332,7 @@ export async function deleteEvent(id: string): Promise<void> {
   const updated = current.filter((e) => e.id !== id);
   setLocalCache('events', updated);
 
+  invalidateReadCache('events');
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('leedo_events_updated'));
     window.dispatchEvent(new CustomEvent('leedo_notifications_updated'));
@@ -1264,22 +1345,24 @@ export async function deleteEvent(id: string): Promise<void> {
 export const DEFAULT_STARS: EmployeeOfTheMonth[] = [];
 
 export async function getEmployeeOfTheMonthList(): Promise<EmployeeOfTheMonth[]> {
-  try {
-    const q = query(collection(db, 'employee_of_the_month'), orderBy('yearMonth', 'desc'));
-    const snap = await getDocs(q);
-    if (!snap.empty) {
-      const data = snap.docs.map((d) => {
-        const item = d.data() as EmployeeOfTheMonth;
-        if (!item.team && item.department) item.team = item.department;
-        return item;
-      });
-      setLocalCache('employee_of_the_month', data);
-      return data;
+  return readWithDedupe('employee_of_the_month', async () => {
+    try {
+      const q = query(collection(db, 'employee_of_the_month'), orderBy('yearMonth', 'desc'));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        const data = snap.docs.map((d) => {
+          const item = d.data() as EmployeeOfTheMonth;
+          if (!item.team && item.department) item.team = item.department;
+          return item;
+        });
+        setLocalCache('employee_of_the_month', data);
+        return data;
+      }
+    } catch (err) {
+      console.warn('Firestore getEmployeeOfTheMonthList fallback to local:', err);
     }
-  } catch (err) {
-    console.warn('Firestore getEmployeeOfTheMonthList fallback to local:', err);
-  }
-  return getLocalCache('employee_of_the_month', []);
+    return getLocalCache('employee_of_the_month', []);
+  });
 }
 
 export async function getLatestEmployeeOfTheMonth(): Promise<EmployeeOfTheMonth | null> {
@@ -1302,6 +1385,7 @@ export async function saveEmployeeOfTheMonth(award: EmployeeOfTheMonth): Promise
     console.warn('Firestore saveEmployeeOfTheMonth fallback saved locally:', err);
   }
 
+  invalidateReadCache('employee_of_the_month');
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('leedo_star_updated'));
     window.dispatchEvent(new CustomEvent('leedo_notifications_updated'));
@@ -1319,6 +1403,7 @@ export async function deleteEmployeeOfTheMonth(id: string): Promise<void> {
     console.warn('Firestore deleteEmployeeOfTheMonth fallback saved locally:', err);
   }
 
+  invalidateReadCache('employee_of_the_month');
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent('leedo_star_updated'));
     window.dispatchEvent(new CustomEvent('leedo_notifications_updated'));
@@ -1564,84 +1649,114 @@ export async function seedInitialDataIfEmpty(currentUserUid: string, currentUser
   }
 }
 
+let purgeSessionPromise: Promise<void> | null = null;
+
 /**
- * Purge test accounts and demo data from Firestore and local cache for production deployment
+ * Synchronously remove purged legacy demo records from browser storage only (0 network calls).
+ */
+export function purgeLocalTestCache(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const rawUsers = getLocalCache<UserProfile[]>('users', DEFAULT_USERS);
+    const cleanedUsers = rawUsers.filter(
+      (u) =>
+        !PURGED_TEST_UIDS.includes(u.uid) &&
+        !PURGED_TEST_LOGIN_IDS.includes(u.loginId?.toLowerCase() || '')
+    );
+    setLocalCache('users', cleanedUsers.length > 0 ? cleanedUsers : DEFAULT_USERS);
+
+    const rawPerfs = getLocalCache<PerformanceRecord[]>('performances', []);
+    const cleanedPerfs = rawPerfs.filter(
+      (p) =>
+        !PURGED_TEST_UIDS.includes(p.employeeId) &&
+        !p.id.startsWith('perf-')
+    );
+    setLocalCache('performances', cleanedPerfs);
+
+    const rawSchedules = getLocalCache<PersonalSchedule[]>('personal_schedules', []);
+    const cleanedSchedules = rawSchedules.filter((s) => !PURGED_TEST_UIDS.includes(s.employeeId));
+    setLocalCache('personal_schedules', cleanedSchedules);
+
+    const rawStars = getLocalCache<EmployeeOfTheMonth[]>('employee_of_the_month', []);
+    const cleanedStars = rawStars.filter((s) => !PURGED_TEST_UIDS.includes(s.employeeId));
+    setLocalCache('employee_of_the_month', cleanedStars);
+
+    // If current active session is a purged legacy demo user, clear it immediately
+    const currentSession =
+      localStorage.getItem('leedo_current_session') ||
+      sessionStorage.getItem('leedo_current_session');
+    if (currentSession) {
+      try {
+        const parsed = JSON.parse(currentSession);
+        if (
+          PURGED_TEST_UIDS.includes(parsed?.uid) ||
+          PURGED_TEST_LOGIN_IDS.includes(parsed?.loginId?.toLowerCase() || '')
+        ) {
+          localStorage.removeItem('leedo_current_session');
+          sessionStorage.removeItem('leedo_current_session');
+          localStorage.removeItem('leedo_auto_login');
+          localStorage.setItem('leedo_logged_out', 'true');
+        }
+      } catch {
+        // ignore
+      }
+    }
+  } catch (e) {
+    console.warn('Local cache purge error:', e);
+  }
+}
+
+/**
+ * Purge legacy demo accounts and demo data from Firestore and local cache.
+ * - Verifies actual Firestore document existence in parallel before deleting (no blind repeated deletes).
+ * - Deduplicates concurrent/repeat calls within the same tab session without relying on localStorage flags.
+ * - Safe to run in background; never throws or blocks login.
  */
 export async function purgeAllTestAccounts(): Promise<void> {
-  // 1. Clean localStorage
-  if (typeof window !== 'undefined') {
+  if (purgeSessionPromise) {
+    return purgeSessionPromise;
+  }
+
+  purgeSessionPromise = (async () => {
+    // 1. Clean localStorage synchronously
+    purgeLocalTestCache();
+
+    // 2. Check Firestore legacy demo documents in parallel and delete only if they actually exist
     try {
-      const rawUsers = getLocalCache<UserProfile[]>('users', DEFAULT_USERS);
-      const cleanedUsers = rawUsers.filter(
-        (u) =>
-          !PURGED_TEST_UIDS.includes(u.uid) &&
-          !PURGED_TEST_LOGIN_IDS.includes(u.loginId?.toLowerCase() || '')
-      );
-      setLocalCache('users', cleanedUsers.length > 0 ? cleanedUsers : DEFAULT_USERS);
+      const legacyTargets = [
+        ...PURGED_TEST_UIDS.map((uid) => doc(db, 'users', uid)),
+        ...Array.from({ length: 20 }, (_, idx) =>
+          doc(db, 'performances', `perf-${String(idx + 1).padStart(3, '0')}`)
+        ),
+        doc(db, 'employee_of_the_month', 'star-2026-10'),
+      ];
 
-      const rawPerfs = getLocalCache<PerformanceRecord[]>('performances', []);
-      const cleanedPerfs = rawPerfs.filter(
-        (p) =>
-          !PURGED_TEST_UIDS.includes(p.employeeId) &&
-          !p.id.startsWith('perf-')
-      );
-      setLocalCache('performances', cleanedPerfs);
-
-      const rawSchedules = getLocalCache<PersonalSchedule[]>('personal_schedules', []);
-      const cleanedSchedules = rawSchedules.filter((s) => !PURGED_TEST_UIDS.includes(s.employeeId));
-      setLocalCache('personal_schedules', cleanedSchedules);
-
-      const rawStars = getLocalCache<EmployeeOfTheMonth[]>('employee_of_the_month', []);
-      const cleanedStars = rawStars.filter((s) => !PURGED_TEST_UIDS.includes(s.employeeId));
-      setLocalCache('employee_of_the_month', cleanedStars);
-
-      // If current active session is a test user, log out immediately
-      const currentSession =
-        localStorage.getItem('leedo_current_session') ||
-        sessionStorage.getItem('leedo_current_session');
-      if (currentSession) {
-        try {
-          const parsed = JSON.parse(currentSession);
-          if (
-            PURGED_TEST_UIDS.includes(parsed?.uid) ||
-            PURGED_TEST_LOGIN_IDS.includes(parsed?.loginId?.toLowerCase() || '')
-          ) {
-            localStorage.removeItem('leedo_current_session');
-            sessionStorage.removeItem('leedo_current_session');
-            localStorage.removeItem('leedo_auto_login');
-            localStorage.setItem('leedo_logged_out', 'true');
+      const checkResults = await Promise.allSettled(
+        legacyTargets.map(async (ref) => {
+          const snap = await getDoc(ref);
+          if (snap.exists()) {
+            await deleteDoc(ref);
           }
-        } catch {
-          // ignore
-        }
+        })
+      );
+
+      const failedCount = checkResults.filter((r) => r.status === 'rejected').length;
+      if (failedCount > 0) {
+        console.warn(`Firestore legacy demo check skipped ${failedCount} items.`);
       }
-    } catch (e) {
-      console.warn('Local cache purge error:', e);
-    }
-  }
 
-  // 2. Clean Firestore documents
-  try {
-    for (const uid of PURGED_TEST_UIDS) {
-      await deleteDoc(doc(db, 'users', uid)).catch(() => {});
+      // Ensure super-admin-root exists in Firestore without overwriting saved changes
+      const superAdminRef = doc(db, 'users', DEFAULT_USERS[0].uid);
+      const superAdminSnap = await getDoc(superAdminRef);
+      if (!superAdminSnap.exists()) {
+        await setDoc(superAdminRef, DEFAULT_USERS[0]);
+      }
+    } catch (err) {
+      console.warn('Firestore purge error:', err);
     }
+  })();
 
-    for (let i = 1; i <= 20; i++) {
-      const perfId = `perf-${String(i).padStart(3, '0')}`;
-      await deleteDoc(doc(db, 'performances', perfId)).catch(() => {});
-    }
-
-    await deleteDoc(doc(db, 'employee_of_the_month', 'star-2026-10')).catch(() => {});
-
-    // Ensure super-admin-root exists in Firestore without overwriting saved changes
-    const superAdminRef = doc(db, 'users', DEFAULT_USERS[0].uid);
-    const superAdminSnap = await getDoc(superAdminRef);
-    if (!superAdminSnap.exists()) {
-      await setDoc(superAdminRef, DEFAULT_USERS[0]);
-    }
-  } catch (err) {
-    console.warn('Firestore purge error:', err);
-  }
+  return purgeSessionPromise;
 }
 
 
